@@ -3,7 +3,7 @@
   "summary": {
     "todayPv": 298,
     "yesterdayPv": 276,
-    "weekPv": 1389,
+    "weekPv": 700,
     "monthPv": 2479,
     "monthPvEstimated": true,
     "monthPvEstimateNote": "Stima cumulativa: 1.779 PV (istantanea precedente) + 700 PV della settimana corrente; possibili differenze fra istantanee."
@@ -291,6 +291,6 @@
       "sharePct": 7.31
     }
   ],
-  "weeklyDataNote": "La settimana scorsa e due settimane fa provengono dall'istantanea precedente; il contatore settimanale cumulativo è 689 + 700 PV.",
+  "weeklyDataNote": "La settimana scorsa e due settimane fa provengono dall'istantanea precedente; la settimana corrente registra 700 PV.",
   "dailyDataNote": "Valori orari letti dal grafico; totali giornalieri riportati dalla legenda originale."
 }
