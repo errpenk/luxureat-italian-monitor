@@ -52,7 +52,7 @@ function renderLineChart(id, series, label) {
   const dots = (series || []).flatMap((item) => item.values.map((value, index) => `<circle cx="${x(index)}" cy="${y(value)}" r="5" class="chart-dot" style="--series-color:${item.color}" data-label="${item.label}" data-index="${index}" data-value="${value}"/>`)).join('');
   const labels = (series?.[0]?.labels || []).map((item, index) => `<text x="${x(index)}" y="${height - 14}" text-anchor="middle" class="chart-axis">${item}</text>`).join('');
   const legend = (series || []).map((item) => `<span><i style="background:${item.color}"></i>${item.label}</span>`).join('');
-  const summary = (series || []).map((item) => `<span><i style="border-color:${item.color}"></i>${item.label} PV ${item.values.reduce((total, value) => total + Number(value || 0), 0)}</span>`).join('');
+  const summary = (series || []).map((item) => `<span><i style="border-color:${item.color}"></i>${item.label} PV ${(item.total ?? item.values.reduce((total, value) => total + Number(value || 0), 0))}</span>`).join('');
   chart.innerHTML = `<div class="chart-caption"><strong>${label}</strong><span>${legend}</span></div><div class="chart-canvas"><svg viewBox="0 0 ${width} ${height}" role="img"><rect class="chart-hit-area" x="${pad.left}" y="${pad.top}" width="${width - pad.left - pad.right}" height="${height - pad.top - pad.bottom}"/>${grid}<line class="chart-hover-line" x1="0" x2="0" y1="${pad.top}" y2="${height - pad.bottom}" hidden/>${paths}${dots}${labels}</svg><div class="chart-tooltip" hidden></div></div><div class="chart-summary">${summary}</div>`;
   const tooltip = chart.querySelector('.chart-tooltip');
   const hoverLine = chart.querySelector('.chart-hover-line');
