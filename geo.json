@@ -2,57 +2,22 @@
   {
     "region": "China",
     "iso3": "CHN",
-    "records": 438,
-    "pageviews": 448,
-    "newVisitors": 318
-  },
-  {
-    "region": "Unknown",
-    "iso3": null,
-    "records": 74,
-    "pageviews": 76,
-    "newVisitors": 64
+    "records": 328,
+    "pageviews": 335,
+    "newVisitors": 239
   },
   {
     "region": "Italy",
     "iso3": "ITA",
-    "records": 37,
-    "pageviews": 298,
-    "newVisitors": 10
+    "records": 41,
+    "pageviews": 733,
+    "newVisitors": 17
   },
   {
-    "region": "United States",
-    "iso3": "USA",
-    "records": 18,
-    "pageviews": 37,
-    "newVisitors": 18
-  },
-  {
-    "region": "Colombia",
-    "iso3": "COL",
-    "records": 1,
-    "pageviews": 1,
-    "newVisitors": 1
-  },
-  {
-    "region": "South Africa",
-    "iso3": "ZAF",
-    "records": 1,
-    "pageviews": 1,
-    "newVisitors": 1
-  },
-  {
-    "region": "United Kingdom",
-    "iso3": "GBR",
-    "records": 1,
-    "pageviews": 1,
-    "newVisitors": 1
-  },
-  {
-    "region": "Vietnam",
-    "iso3": "VNM",
-    "records": 1,
-    "pageviews": 1,
-    "newVisitors": 1
+    "region": "Unknown",
+    "iso3": null,
+    "records": 222,
+    "pageviews": 251,
+    "newVisitors": 206
   }
 ]
