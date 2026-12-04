@@ -2,22 +2,120 @@
   {
     "region": "China",
     "iso3": "CHN",
-    "records": 328,
-    "pageviews": 335,
-    "newVisitors": 239
-  },
-  {
-    "region": "Italy",
-    "iso3": "ITA",
-    "records": 41,
-    "pageviews": 733,
-    "newVisitors": 17
+    "records": 355,
+    "pageviews": 374,
+    "newVisitors": 263
   },
   {
     "region": "Unknown",
     "iso3": null,
-    "records": 222,
-    "pageviews": 251,
-    "newVisitors": 206
+    "records": 147,
+    "pageviews": 148,
+    "newVisitors": 144
+  },
+  {
+    "region": "Italy",
+    "iso3": "ITA",
+    "records": 45,
+    "pageviews": 744,
+    "newVisitors": 21
+  },
+  {
+    "region": "United States",
+    "iso3": "USA",
+    "records": 13,
+    "pageviews": 14,
+    "newVisitors": 11
+  },
+  {
+    "region": "Taiwan",
+    "iso3": "TWN",
+    "records": 8,
+    "pageviews": 14,
+    "newVisitors": 0
+  },
+  {
+    "region": "France",
+    "iso3": "FRA",
+    "records": 4,
+    "pageviews": 4,
+    "newVisitors": 4
+  },
+  {
+    "region": "Ukraine",
+    "iso3": "UKR",
+    "records": 3,
+    "pageviews": 3,
+    "newVisitors": 3
+  },
+  {
+    "region": "Spain",
+    "iso3": "ESP",
+    "records": 3,
+    "pageviews": 3,
+    "newVisitors": 3
+  },
+  {
+    "region": "Russia",
+    "iso3": "RUS",
+    "records": 3,
+    "pageviews": 3,
+    "newVisitors": 3
+  },
+  {
+    "region": "Canada",
+    "iso3": "CAN",
+    "records": 2,
+    "pageviews": 4,
+    "newVisitors": 2
+  },
+  {
+    "region": "United Kingdom",
+    "iso3": "GBR",
+    "records": 2,
+    "pageviews": 2,
+    "newVisitors": 2
+  },
+  {
+    "region": "Albania",
+    "iso3": "ALB",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "India",
+    "iso3": "IND",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Portugal",
+    "iso3": "PRT",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Netherlands",
+    "iso3": "NLD",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Switzerland",
+    "iso3": "CHE",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Vietnam",
+    "iso3": "VNM",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
   }
 ]
