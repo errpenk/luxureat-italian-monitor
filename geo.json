@@ -2,30 +2,44 @@
   {
     "region": "China",
     "iso3": "CHN",
-    "records": 355,
-    "pageviews": 374,
-    "newVisitors": 263
+    "records": 450,
+    "pageviews": 483,
+    "newVisitors": 342
   },
   {
     "region": "Unknown",
     "iso3": null,
-    "records": 147,
-    "pageviews": 148,
-    "newVisitors": 144
+    "records": 159,
+    "pageviews": 160,
+    "newVisitors": 153
   },
   {
     "region": "Italy",
     "iso3": "ITA",
-    "records": 45,
-    "pageviews": 744,
-    "newVisitors": 21
+    "records": 94,
+    "pageviews": 2577,
+    "newVisitors": 36
   },
   {
     "region": "United States",
     "iso3": "USA",
-    "records": 13,
-    "pageviews": 14,
-    "newVisitors": 11
+    "records": 54,
+    "pageviews": 57,
+    "newVisitors": 47
+  },
+  {
+    "region": "Brazil",
+    "iso3": "BRA",
+    "records": 17,
+    "pageviews": 17,
+    "newVisitors": 17
+  },
+  {
+    "region": "Russia",
+    "iso3": "RUS",
+    "records": 8,
+    "pageviews": 8,
+    "newVisitors": 8
   },
   {
     "region": "Taiwan",
@@ -35,8 +49,71 @@
     "newVisitors": 0
   },
   {
+    "region": "United Kingdom",
+    "iso3": "GBR",
+    "records": 7,
+    "pageviews": 7,
+    "newVisitors": 7
+  },
+  {
+    "region": "Canada",
+    "iso3": "CAN",
+    "records": 6,
+    "pageviews": 10,
+    "newVisitors": 6
+  },
+  {
+    "region": "Colombia",
+    "iso3": "COL",
+    "records": 6,
+    "pageviews": 6,
+    "newVisitors": 6
+  },
+  {
     "region": "France",
     "iso3": "FRA",
+    "records": 6,
+    "pageviews": 6,
+    "newVisitors": 6
+  },
+  {
+    "region": "Hong Kong",
+    "iso3": "HKG",
+    "records": 6,
+    "pageviews": 10,
+    "newVisitors": 0
+  },
+  {
+    "region": "Spain",
+    "iso3": "ESP",
+    "records": 5,
+    "pageviews": 7,
+    "newVisitors": 5
+  },
+  {
+    "region": "Argentina",
+    "iso3": "ARG",
+    "records": 4,
+    "pageviews": 4,
+    "newVisitors": 4
+  },
+  {
+    "region": "Germany",
+    "iso3": "DEU",
+    "records": 4,
+    "pageviews": 4,
+    "newVisitors": 4
+  },
+  {
+    "region": "Mexico",
+    "iso3": "MEX",
+    "records": 4,
+    "pageviews": 4,
+    "newVisitors": 4
+  },
+  {
+    "region": "Pakistan",
+    "iso3": "PAK",
     "records": 4,
     "pageviews": 4,
     "newVisitors": 4
@@ -49,29 +126,78 @@
     "newVisitors": 3
   },
   {
-    "region": "Spain",
-    "iso3": "ESP",
+    "region": "Vietnam",
+    "iso3": "VNM",
     "records": 3,
     "pageviews": 3,
     "newVisitors": 3
   },
   {
-    "region": "Russia",
-    "iso3": "RUS",
-    "records": 3,
-    "pageviews": 3,
-    "newVisitors": 3
+    "region": "Azerbaijan",
+    "iso3": "AZE",
+    "records": 2,
+    "pageviews": 2,
+    "newVisitors": 2
   },
   {
-    "region": "Canada",
-    "iso3": "CAN",
+    "region": "Bangladesh",
+    "iso3": "BGD",
+    "records": 2,
+    "pageviews": 2,
+    "newVisitors": 2
+  },
+  {
+    "region": "Cambodia",
+    "iso3": "KHM",
+    "records": 2,
+    "pageviews": 2,
+    "newVisitors": 2
+  },
+  {
+    "region": "Indonesia",
+    "iso3": "IDN",
+    "records": 2,
+    "pageviews": 2,
+    "newVisitors": 2
+  },
+  {
+    "region": "Morocco",
+    "iso3": "MAR",
+    "records": 2,
+    "pageviews": 2,
+    "newVisitors": 2
+  },
+  {
+    "region": "Peru",
+    "iso3": "PER",
+    "records": 2,
+    "pageviews": 2,
+    "newVisitors": 2
+  },
+  {
+    "region": "Singapore",
+    "iso3": "SGP",
+    "records": 2,
+    "pageviews": 2,
+    "newVisitors": 2
+  },
+  {
+    "region": "Switzerland",
+    "iso3": "CHE",
+    "records": 2,
+    "pageviews": 2,
+    "newVisitors": 2
+  },
+  {
+    "region": "Thailand",
+    "iso3": "THA",
     "records": 2,
     "pageviews": 4,
     "newVisitors": 2
   },
   {
-    "region": "United Kingdom",
-    "iso3": "GBR",
+    "region": "Uzbekistan",
+    "iso3": "UZB",
     "records": 2,
     "pageviews": 2,
     "newVisitors": 2
@@ -84,6 +210,41 @@
     "newVisitors": 1
   },
   {
+    "region": "Armenia",
+    "iso3": "ARM",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Chile",
+    "iso3": "CHL",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Ecuador",
+    "iso3": "ECU",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "El Salvador",
+    "iso3": "SLV",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Greece",
+    "iso3": "GRC",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
     "region": "India",
     "iso3": "IND",
     "records": 1,
@@ -91,8 +252,29 @@
     "newVisitors": 1
   },
   {
-    "region": "Portugal",
-    "iso3": "PRT",
+    "region": "Kazakhstan",
+    "iso3": "KAZ",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Kenya",
+    "iso3": "KEN",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Mauritius",
+    "iso3": "MUS",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Myanmar",
+    "iso3": "MMR",
     "records": 1,
     "pageviews": 1,
     "newVisitors": 1
@@ -105,15 +287,50 @@
     "newVisitors": 1
   },
   {
-    "region": "Switzerland",
-    "iso3": "CHE",
+    "region": "Nigeria",
+    "iso3": "NGA",
     "records": 1,
     "pageviews": 1,
     "newVisitors": 1
   },
   {
-    "region": "Vietnam",
-    "iso3": "VNM",
+    "region": "Paraguay",
+    "iso3": "PRY",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Portugal",
+    "iso3": "PRT",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Tunisia",
+    "iso3": "TUN",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Turkey",
+    "iso3": "TUR",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "United Arab Emirates",
+    "iso3": "ARE",
+    "records": 1,
+    "pageviews": 1,
+    "newVisitors": 1
+  },
+  {
+    "region": "Venezuela",
+    "iso3": "VEN",
     "records": 1,
     "pageviews": 1,
     "newVisitors": 1
