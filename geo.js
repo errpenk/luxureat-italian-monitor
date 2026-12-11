@@ -14,11 +14,24 @@ async function loadGeoAnalysis() {
     (sum, row) => sum + row.records, 0
   );
 
-  const data = rows.map(row => ({
+  const detailed = rows.map(row => ({
     ...row,
     share: row.records / total,
     percentage: row.records / total * 100
   })).sort((a, b) => b.share - a.share);
+
+  // Group minor known regions for the table and bar chart only.
+  const minor = detailed.filter(row => row.region !== "Unknown" && row.share < 0.01);
+  const data = detailed.filter(row => row.region === "Unknown" || row.share >= 0.01);
+  if (minor.length) {
+    const records = minor.reduce((sum, row) => sum + row.records, 0);
+    data.push({
+      region: "Other", iso3: null, records,
+      pageviews: minor.reduce((sum, row) => sum + row.pageviews, 0),
+      newVisitors: minor.reduce((sum, row) => sum + row.newVisitors, 0),
+      share: records / total, percentage: records / total * 100
+    });
+  }
 
   // TABLE
   const table = document.createElement("table");
@@ -79,7 +92,7 @@ async function loadGeoAnalysis() {
   });
 
   // WORLD MAP
-  const mapped = data.filter(row => row.iso3);
+  const mapped = detailed.filter(row => row.iso3);
 
   Plotly.newPlot("geo-map", [{
     type: "choropleth",
