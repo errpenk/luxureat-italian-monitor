@@ -1,5 +1,6 @@
 const count = (value) => Number.isSafeInteger(value) && value >= 0;
 const text = (value, max = 120) => typeof value === 'string' && value.length <= max;
+export const DEFAULT_MONITOR_LINK = 'https://luxureat.cn/wp-admin/admin.php?page=baiduseo#/monitor';
 
 export function snapshotUrl(input) {
   const url = new URL(input);
@@ -8,6 +9,11 @@ export function snapshotUrl(input) {
     throw new Error('Inserisci il link del monitor SEO合集 di luxureat.cn.');
   }
   return new URL('/wp-json/luxureat-monitor/v1/snapshot',url.origin).href;
+}
+
+export function resolveMonitorLink(savedLink) {
+  try { snapshotUrl(savedLink); return savedLink; }
+  catch { return DEFAULT_MONITOR_LINK; }
 }
 
 export function validateSnapshot(input) {

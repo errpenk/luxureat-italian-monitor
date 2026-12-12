@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {snapshotUrl,validateSnapshot} from '../sync-client.mjs';
+import {DEFAULT_MONITOR_LINK,resolveMonitorLink,snapshotUrl,validateSnapshot} from '../sync-client.mjs';
 function fixture() {
   const series = size => Array.from({length:3},(_,i)=>({label:['Oggi','Ieri','Prima'][i],labels:Array.from({length:size},(_,i)=>String(i)),values:Array(size).fill(0),total:0}));
   const summary={monthPvEstimated:false};
@@ -14,6 +14,11 @@ test('only the exact WordPress monitor origin and page can be connected',()=>{
 });
 test('empty data is a valid zero-traffic snapshot',()=>{
   assert.deepEqual(validateSnapshot(fixture()).geo,[]);
+});
+test('new browsers and obsolete stored links use the configured live WordPress source',()=>{
+  for (const value of [undefined,null,'','https://invalid.test/']) assert.equal(resolveMonitorLink(value),DEFAULT_MONITOR_LINK);
+  const saved='https://luxureat.cn/wp-admin/admin.php?page=baiduseo';
+  assert.equal(resolveMonitorLink(saved),saved);
 });
 test('partial, inconsistent, and estimated data are rejected',()=>{
   let data=fixture(); data.summary.todayPv=-1; assert.throws(()=>validateSnapshot(data));

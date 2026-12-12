@@ -1,5 +1,5 @@
-import { snapshotUrl, validateSnapshot } from './sync-client.mjs';
-import { renderGeo } from './geo.js';
+import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot } from './sync-client.mjs?v=20261212-autoload';
+import { renderGeo } from './geo.js?v=20261212-autoload';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
 const $ = (id) => document.getElementById(id);
@@ -86,9 +86,10 @@ function showStatus(message, failed = false) {
 let controller;
 let refreshTimer;
 let lastSnapshot;
+let monitorLink = DEFAULT_MONITOR_LINK;
 async function refreshMonitor() {
   let url;
-  try { url = snapshotUrl($('monitor-link').value.trim()); }
+  try { url = snapshotUrl(monitorLink); }
   catch (error) { showStatus(error.message,true); return; }
   controller?.abort();
   const active = new AbortController();
@@ -110,6 +111,7 @@ async function refreshMonitor() {
   lastSnapshot = data;
   render(data);
   $('data-updated').textContent = `Aggiornato: ${new Date(data.updatedAt).toLocaleString('it-IT')} · Dati in ora di Pechino (UTC+8)`;
+  $('data-updated').hidden = false;
   try {
     await renderGeo(data.geo,data.geoMeta);
     showStatus('Sincronizzato. Aggiornamento automatico ogni 5 minuti.');
@@ -123,26 +125,33 @@ function startMonitor() {
 function openDashboard() {
   $('login').hidden = true;
   $('dashboard').hidden = false;
-  if ($('monitor-link').value) startMonitor();
-  else showStatus('Invia il link SEO合集 per caricare le statistiche aggiornate.');
+  startMonitor();
 }
 $('login-form').addEventListener('submit',async event => {
   event.preventDefault();
   if ((await sha256($('password').value)) !== PASSWORD_SHA256) { $('login-error').hidden = false; return; }
-  sessionStorage.setItem('luxureat-monitor-auth','1');
+  try { sessionStorage.setItem('luxureat-monitor-auth','1'); } catch { /* Login still works without browser storage. */ }
   openDashboard();
 });
 $('sync-form').addEventListener('submit',event => {
   event.preventDefault();
   const link=$('monitor-link').value.trim();
   try { snapshotUrl(link); } catch (error) { showStatus(error.message,true); return; }
-  localStorage.setItem('luxureat-monitor-link',link);
+  monitorLink = link;
+  try { localStorage.setItem('luxureat-monitor-link',link); } catch { /* Remembering the source is optional. */ }
   startMonitor();
 });
-const savedLink=localStorage.getItem('luxureat-monitor-link') || sessionStorage.getItem('luxureat-monitor-link');
-if (savedLink) $('monitor-link').value=savedLink;
-if (sessionStorage.getItem('luxureat-monitor-auth') === '1') openDashboard();
+let savedLink;
+try { savedLink = localStorage.getItem('luxureat-monitor-link'); } catch { /* Use the configured source. */ }
+if (!savedLink) {
+  try { savedLink = sessionStorage.getItem('luxureat-monitor-link'); } catch { /* Use the configured source. */ }
+}
+monitorLink = resolveMonitorLink(savedLink);
+$('monitor-link').value = monitorLink;
+let authenticated = false;
+try { authenticated = sessionStorage.getItem('luxureat-monitor-auth') === '1'; } catch { /* Show the login form. */ }
+if (authenticated) openDashboard();
 // Catch up when a sleeping/background tab becomes visible again.
 document.addEventListener('visibilitychange',() => {
-  if (!document.hidden && !$('dashboard').hidden && $('monitor-link').value && (!lastSnapshot || Date.now()-Date.parse(lastSnapshot.updatedAt)>300000)) refreshMonitor();
+  if (!document.hidden && !$('dashboard').hidden && (!lastSnapshot || Date.now()-Date.parse(lastSnapshot.updatedAt)>300000)) refreshMonitor();
 });
