@@ -1,127 +1,38 @@
-
-async function loadGeoAnalysis() {
-  const response = await fetch("geo.json", {
-    cache: "no-store"
-  });
-
-  if (!response.ok) {
-    throw new Error("geo.json non disponibile");
+export async function renderGeo(rows, meta) {
+  const total = meta.records;
+  const detailed = rows.map(row => ({...row,percentage:total ? row.records/total*100 : 0})).sort((a,b)=>b.records-a.records);
+  const minor = detailed.filter(row => row.region !== 'Unknown' && row.percentage < 1);
+  const visible = detailed.filter(row => row.region === 'Unknown' || row.percentage >= 1);
+  if (minor.length) visible.push({region:'Other',records:minor.reduce((s,r)=>s+r.records,0),
+    pageviews:minor.reduce((s,r)=>s+r.pageviews,0),uniqueIps:minor.reduce((s,r)=>s+r.uniqueIps,0),
+    percentage:minor.reduce((s,r)=>s+r.percentage,0)});
+  document.getElementById('geo-period').textContent = meta.from
+    ? `Tutti i dati conservati: ${meta.from.slice(0,10)} – ${meta.to.slice(0,10)} · ${meta.records} visite · ${meta.uniqueIps} IP · ${meta.pageviews} PV · IP interni esclusi: ${meta.excludedIpCount}`
+    : 'Nessuna visita registrata nel periodo disponibile.';
+  document.getElementById('geo-attribution').textContent = `Geolocalizzazione per Paese · Database ${meta.databaseBuild || 'DB-IP Lite'} · La quota è calcolata sulle visite, non sugli IP unici.`;
+  const table = document.createElement('table');
+  table.className = 'geo-table';
+  const head = table.createTHead().insertRow();
+  for (const label of ['Paese','Quota visite','IP unici','Pageviews']) {
+    const th = document.createElement('th'); th.textContent = label; head.append(th);
   }
-
-  const rows = await response.json();
-
-  const total = rows.reduce(
-    (sum, row) => sum + row.records, 0
-  );
-
-  const detailed = rows.map(row => ({
-    ...row,
-    share: row.records / total,
-    percentage: row.records / total * 100
-  })).sort((a, b) => b.share - a.share);
-
-  // Group minor known regions for the table and bar chart only.
-  const minor = detailed.filter(row => row.region !== "Unknown" && row.share < 0.01);
-  const data = detailed.filter(row => row.region === "Unknown" || row.share >= 0.01);
-  if (minor.length) {
-    const records = minor.reduce((sum, row) => sum + row.records, 0);
-    data.push({
-      region: "Other", iso3: null, records,
-      pageviews: minor.reduce((sum, row) => sum + row.pageviews, 0),
-      newVisitors: minor.reduce((sum, row) => sum + row.newVisitors, 0),
-      share: records / total, percentage: records / total * 100
-    });
+  const body = table.createTBody();
+  for (const row of visible) {
+    const tr = body.insertRow();
+    for (const value of [row.region,`${row.percentage.toFixed(1)}%`,row.uniqueIps,row.pageviews]) tr.insertCell().textContent = value;
   }
-
-  // TABLE
-  const table = document.createElement("table");
-  table.className = "geo-table";
-
-  table.innerHTML = `
-    <thead>
-      <tr>
-        <th>Region</th>
-        <th>Share of Records</th>
-        <th>Pageviews</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${data.map(row => `
-        <tr>
-          <td>${row.region}</td>
-          <td>${(row.percentage).toFixed(1)}%</td>
-          <td>${row.pageviews}</td>
-        </tr>
-      `).join("")}
-    </tbody>
-  `;
-
-  document.getElementById("geo-table")
-    .replaceChildren(table);
-
-  // BAR CHART
-  Plotly.newPlot("geo-bar", [{
-    type: "bar",
-    x: data.map(row => row.region),
-    y: data.map(row => row.percentage),
-    text: data.map(
-      row => row.percentage.toFixed(1) + "%"
-    ),
-    textposition: "outside",
-    marker: {
-      color: data.map(row => row.percentage),
-      colorscale: "YlOrRd",
-      showscale: false
-    },
-    customdata: data.map(row => row.pageviews),
-    hovertemplate:
-      "<b>%{x}</b><br>" +
-      "Share of Records: %{y:.1f}%<br>" +
-      "Pageviews: %{customdata}<extra></extra>"
-  }], {
-    margin: {t: 35, b: 80, l: 50, r: 20},
-    height: 430,
-    paper_bgcolor: "#fff",
-    plot_bgcolor: "#fff",
-    font: {family: "Times New Roman"},
-    xaxis: {title: "Region"},
-    yaxis: {title: "Share (%)", rangemode: "tozero"}
-  }, {
-    responsive: true,
-    displaylogo: false
-  });
-
-  // WORLD MAP
-  const mapped = detailed.filter(row => row.iso3);
-
-  Plotly.newPlot("geo-map", [{
-    type: "choropleth",
-    locationmode: "ISO-3",
-    locations: mapped.map(row => row.iso3),
-    z: mapped.map(row => row.percentage),
-    text: mapped.map(row => row.region),
-    customdata: mapped.map(row => row.pageviews),
-    colorscale: "YlOrRd",
-    colorbar: {title: "%"},
-    hovertemplate:
-      "<b>%{text}</b><br>" +
-      "Share of Records: %{z:.1f}%<br>" +
-      "Pageviews: %{customdata}<extra></extra>"
-  }], {
-    margin: {t: 10, b: 10, l: 0, r: 0},
-    height: 520,
-    font: {family: "Times New Roman"},
-    geo: {
-      showframe: false,
-      showcoastlines: true,
-      projection: {type: "natural earth"}
-    }
-  }, {
-    responsive: true,
-    displaylogo: false
-  });
+  if (!rows.length) { const cell = body.insertRow().insertCell(); cell.colSpan=4; cell.textContent='Nessun dato disponibile.'; }
+  document.getElementById('geo-table').replaceChildren(table);
+  if (!window.Plotly) throw new Error('Impossibile caricare i grafici geografici. I totali e la tabella sono aggiornati.');
+  const layout = {margin:{t:35,b:80,l:50,r:20},height:430,paper_bgcolor:'#fff',plot_bgcolor:'#fff',font:{family:'Times New Roman'},
+    xaxis:{title:{text:'Paese'}},yaxis:{title:{text:'Quota visite (%)'},rangemode:'tozero'}};
+  await Plotly.react('geo-bar',[{type:'bar',x:visible.map(r=>r.region),y:visible.map(r=>r.percentage),
+    text:visible.map(r=>`${r.percentage.toFixed(1)}%`),textposition:'outside',marker:{color:visible.map(r=>r.percentage),colorscale:'YlOrRd',showscale:false},
+    customdata:visible.map(r=>r.pageviews),hovertemplate:'<b>%{x}</b><br>Quota visite: %{y:.1f}%<br>Pageviews: %{customdata}<extra></extra>'}],layout,{responsive:true,displaylogo:false});
+  const mapped = detailed.filter(r=>r.iso3);
+  await Plotly.react('geo-map',[{type:'choropleth',locationmode:'ISO-3',locations:mapped.map(r=>r.iso3),z:mapped.map(r=>r.percentage),
+    text:mapped.map(r=>r.region),customdata:mapped.map(r=>r.pageviews),colorscale:'YlOrRd',colorbar:{title:{text:'%'}},
+    hovertemplate:'<b>%{text}</b><br>Quota visite: %{z:.1f}%<br>Pageviews: %{customdata}<extra></extra>'}],
+    {margin:{t:10,b:10,l:0,r:0},height:520,font:{family:'Times New Roman'},geo:{showframe:false,showcoastlines:true,projection:{type:'natural earth'}}},
+    {responsive:true,displaylogo:false});
 }
-
-loadGeoAnalysis().catch(error => {
-  console.error("Geographic analysis:", error);
-});

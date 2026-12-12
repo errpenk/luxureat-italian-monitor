@@ -1,0 +1,7 @@
+{
+  "name": "luxureat/monitor",
+  "description": "Authenticated aggregate bridge for the LuxurEat Italian monitor",
+  "type": "wordpress-plugin",
+  "require": { "php": ">=8.0", "maxmind-db/reader": "^1.13" },
+  "config": { "allow-plugins": {}, "sort-packages": true }
+}
