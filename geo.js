@@ -9,7 +9,7 @@ export async function renderGeo(rows, meta) {
   document.getElementById('geo-period').textContent = meta.from
     ? `Tutti i dati conservati: ${meta.from.slice(0,10)} – ${meta.to.slice(0,10)} · ${meta.records} visite · ${meta.uniqueIps} IP · ${meta.pageviews} PV`
     : 'Nessuna visita registrata nel periodo disponibile.';
-  document.getElementById('geo-attribution').textContent = `Geolocalizzazione per Paese · Database ${meta.databaseBuild || 'DB-IP Lite'} · La quota è calcolata sulle visite, non sugli IP unici.`;
+  document.getElementById('geo-attribution').textContent = `Geolocalizzazione per Paese · Database ${meta.databaseBuild || 'DB-IP Lite'}`;
   const table = document.createElement('table');
   table.className = 'geo-table';
   const head = table.createTHead().insertRow();
