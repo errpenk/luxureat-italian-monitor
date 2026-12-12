@@ -2,7 +2,7 @@
 
 Italian traffic dashboard at https://errpenk.github.io/luxureat-italian-monitor/.
 
-The dashboard reads current, aggregate SEO合集 statistics directly from WordPress. Enter `https://luxureat.cn/wp-admin/admin.php?page=baiduseo#/monitor` once after unlocking the dashboard. The source link is remembered on the device; subsequent visits load automatically, and the open dashboard refreshes every five minutes. WordPress does not need to remain open or logged in.
+The dashboard reads current, aggregate SEO合集 statistics directly from WordPress as soon as it is unlocked. The configured LuxurEat source is prefilled automatically, including on a new browser without saved settings. Submitting a source remains available for an immediate refresh. The open dashboard refreshes every five minutes. WordPress does not need to remain open or logged in.
 
 ## WordPress connector
 
