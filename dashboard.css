@@ -434,11 +434,20 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
-.geo-other-toggle::before { content: '›'; font-size: 20px; line-height: 1; transition: transform 120ms; }
-.geo-other-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
+.geo-other-label { text-decoration: underline; text-underline-offset: 3px; }
+.geo-other-toggle::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 120ms;
+}
+.geo-other-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
 .geo-other-toggle:focus-visible { outline: 2px solid #555; outline-offset: 4px; }
 .geo-other-details[hidden] { display: none; }
 .geo-other-details > td { padding: 0 12px 12px; background: #fafafa; }
