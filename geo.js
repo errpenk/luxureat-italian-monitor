@@ -33,7 +33,10 @@ export async function renderGeo(rows, meta) {
     toggle.type = 'button';
     toggle.id = 'geo-other-toggle';
     toggle.className = 'geo-other-toggle';
-    toggle.textContent = 'Other';
+    const label = document.createElement('span');
+    label.className = 'geo-other-label';
+    label.textContent = 'Other';
+    toggle.append(label);
     toggle.setAttribute('aria-controls', 'geo-other-details');
     otherRow.cells[0].replaceChildren(toggle);
     const detailRow = body.insertRow();
