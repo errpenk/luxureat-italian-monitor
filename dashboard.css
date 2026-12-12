@@ -423,3 +423,26 @@
 .metrics small { display:block; margin-top:8px; color:#71695e; font-size:13px; }
 .data-note { color:#71695e; font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
 .sync-status { max-width:46rem; }
+
+.geo-other-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  padding: 5px 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.geo-other-toggle::before { content: '›'; font-size: 20px; line-height: 1; transition: transform 120ms; }
+.geo-other-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
+.geo-other-toggle:focus-visible { outline: 2px solid #555; outline-offset: 4px; }
+.geo-other-details[hidden] { display: none; }
+.geo-other-details > td { padding: 0 12px 12px; background: #fafafa; }
+.geo-other-table { margin: 0; }
+.geo-other-scroll { max-height: 360px; overflow: auto; overscroll-behavior: contain; }
+.geo-other-scroll:focus-visible { outline: 2px solid #555; outline-offset: -2px; }
+.geo-other-table th { position: sticky; top: 0; z-index: 1; padding-top: 16px; background: #fafafa; }

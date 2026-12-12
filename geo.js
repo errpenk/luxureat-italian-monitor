@@ -1,11 +1,16 @@
-export async function renderGeo(rows, meta) {
-  const total = meta.records;
+export function groupGeography(rows, total) {
   const detailed = rows.map(row => ({...row,percentage:total ? row.records/total*100 : 0})).sort((a,b)=>b.records-a.records);
   const minor = detailed.filter(row => row.region !== 'Unknown' && row.percentage < 1);
   const visible = detailed.filter(row => row.region === 'Unknown' || row.percentage >= 1);
   if (minor.length) visible.push({region:'Other',records:minor.reduce((s,r)=>s+r.records,0),
     pageviews:minor.reduce((s,r)=>s+r.pageviews,0),uniqueIps:minor.reduce((s,r)=>s+r.uniqueIps,0),
     percentage:minor.reduce((s,r)=>s+r.percentage,0)});
+  return {detailed, minor, visible};
+}
+
+export async function renderGeo(rows, meta) {
+  const {detailed, minor, visible} = groupGeography(rows, meta.records);
+  const otherWasOpen = document.getElementById('geo-other-toggle')?.getAttribute('aria-expanded') === 'true';
   document.getElementById('geo-period').textContent = meta.from
     ? `Tutti i dati conservati: ${meta.from.slice(0,10)} – ${meta.to.slice(0,10)} · ${meta.records} visite · ${meta.uniqueIps} IP · ${meta.pageviews} PV`
     : 'Nessuna visita registrata nel periodo disponibile.';
@@ -17,9 +22,57 @@ export async function renderGeo(rows, meta) {
     const th = document.createElement('th'); th.textContent = label; head.append(th);
   }
   const body = table.createTBody();
+  let otherRow;
   for (const row of visible) {
     const tr = body.insertRow();
     for (const value of [row.region,`${row.percentage.toFixed(1)}%`,row.uniqueIps,row.pageviews]) tr.insertCell().textContent = value;
+    if (row.region === 'Other') otherRow = tr;
+  }
+  if (otherRow) {
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.id = 'geo-other-toggle';
+    toggle.className = 'geo-other-toggle';
+    toggle.textContent = 'Other';
+    toggle.setAttribute('aria-controls', 'geo-other-details');
+    otherRow.cells[0].replaceChildren(toggle);
+    const detailRow = body.insertRow();
+    detailRow.id = 'geo-other-details';
+    detailRow.className = 'geo-other-details';
+    const cell = detailRow.insertCell();
+    cell.colSpan = 4;
+    const detailTable = document.createElement('table');
+    detailTable.className = 'geo-table geo-other-table';
+    detailTable.setAttribute('aria-label', 'Paesi e regioni in Other');
+    const detailHead = detailTable.createTHead().insertRow();
+    for (const label of ['Paese', 'IP unici', 'Pageviews']) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = label;
+      detailHead.append(th);
+    }
+    const detailBody = detailTable.createTBody();
+    for (const row of minor) {
+      const tr = detailBody.insertRow();
+      for (const value of [row.region, row.uniqueIps, row.pageviews]) tr.insertCell().textContent = value;
+    }
+    const scroll = document.createElement('div');
+    scroll.className = 'geo-other-scroll';
+    scroll.tabIndex = 0;
+    scroll.setAttribute('role', 'region');
+    scroll.setAttribute('aria-label', 'Dettagli di Other');
+    scroll.append(detailTable);
+    cell.append(scroll);
+    const setExpanded = expanded => {
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.setAttribute('aria-label', `${expanded ? 'Nascondi' : 'Mostra'} dettagli di Other`);
+      detailRow.hidden = !expanded;
+    };
+    setExpanded(otherWasOpen);
+    toggle.addEventListener('click', () => {
+      // Only the table opens. The distribution chart always keeps its Other bucket.
+      setExpanded(toggle.getAttribute('aria-expanded') !== 'true');
+    });
   }
   if (!rows.length) { const cell = body.insertRow().insertCell(); cell.colSpan=4; cell.textContent='Nessun dato disponibile.'; }
   document.getElementById('geo-table').replaceChildren(table);
