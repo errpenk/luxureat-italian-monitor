@@ -1,5 +1,5 @@
-import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot } from './sync-client.mjs?v=20261212-chart-controls';
-import { renderGeo } from './geo.js?v=20261212-chart-controls';
+import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot } from './sync-client.mjs?v=20261212-other-details';
+import { renderGeo } from './geo.js?v=20261212-other-details';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
 const $ = (id) => document.getElementById(id);
