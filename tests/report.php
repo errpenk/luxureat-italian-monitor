@@ -1,0 +1,42 @@
+<?php
+define('ARRAY_A', 'ARRAY_A');
+require __DIR__ . '/../wordpress-plugin/luxureat-monitor/includes/class-report.php';
+function check($condition, $message) { if (!$condition) throw new RuntimeException($message); }
+final class FakeDatabase {
+    public $prefix = 'wp_';
+    public $last_error = '';
+    public $queries = [];
+    private $args = [];
+    public function prepare($sql, $args) { $this->args = $args; return $sql; }
+    public function get_results($sql, $format) {
+        $this->queries[] = [$sql, $this->args];
+        if (str_contains($sql, 'AS ips')) return [['pv'=>6,'uv'=>3,'ips'=>2]];
+        if (str_contains($sql, 'AS bucket')) {
+            return str_contains($sql, 'THEN') ? [['bucket'=>count($this->args)>100 ? 48 : 19,'pv'=>6]] : [];
+        }
+        if (str_contains($sql, 'GROUP BY url')) return [
+            ['label'=>'https://example.test/a?token=secret','value'=>2],
+            ['label'=>'https://example.test/a?different=1','value'=>4]];
+        return [
+            ['ip'=>'8.8.8.8','records'=>2,'pageviews'=>5,'newVisitors'=>1,'firstTime'=>'2026-12-01 03:00:00','lastTime'=>'2026-12-12 03:00:00'],
+            ['ip'=>'','records'=>1,'pageviews'=>1,'newVisitors'=>1,'firstTime'=>'2026-12-02 03:00:00','lastTime'=>'2026-12-02 03:00:00'],
+        ];
+    }
+}
+$db = new FakeDatabase();
+$report = new LuxureatMonitor\Report($db,new DateTimeZone('Asia/Kolkata'),['2001:4860:4860::8888'],static fn($ip)=>$ip==='8.8.8.8'?['region'=>'United States','iso3'=>'USA']:null);
+$data=$report->snapshot(new DateTimeImmutable('2026-12-12T00:30:00+08:00'));
+check($data['updatedAt']==='2026-12-11T16:30:00Z','timestamp must describe the actual UTC instant');
+check($data['summary']['monthPv']===6 && !$data['summary']['monthPvEstimated'],'month must be measured');
+check($data['geoMeta']['records']===3 && $data['geoMeta']['pageviews']===6 && $data['geoMeta']['uniqueIps']===1,'geographic metrics must remain distinct');
+check($data['pages'][0]['label']==='example.test/a' && $data['pages'][0]['value']===6,'query strings must be removed and duplicate page paths merged');
+check(!str_contains(json_encode($data),'8.8.8.8') && !str_contains(json_encode($data),'secret'),'raw IPs and query tokens must not leave the report');
+check(count($data['dailySeries'][0]['values'])===24 && count($data['weeklySeries'][0]['values'])===7,'complete chart buckets required');
+check($db->queries[0][1][0]==='2026-12-11 21:30:00','Beijing day must be converted to the configured storage timezone');
+check(!str_contains($db->queries[0][0],'INET6_ATON') && in_array('2001:4860:4860::8888',$db->queries[0][1],true),'exclusions must bind parameters without requiring unavailable MySQL IP functions');
+check(str_contains($db->queries[4][0],'CASE WHEN time < %s'),'hourly boundaries must not round half-hour timezones');
+check($db->queries[4][1][0]==='2026-12-09 22:30:00','first bucket boundary must preserve the half-hour offset');
+$db->last_error='table unavailable';
+try { $report->snapshot(); throw new RuntimeException('query failures must not return zero traffic'); }
+catch (RuntimeException $error) { check(str_contains($error->getMessage(),'Impossibile leggere'),'database failure must be explicit'); }
+echo "Report aggregation, privacy, time boundaries, and failure handling passed.\n";

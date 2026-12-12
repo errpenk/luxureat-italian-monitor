@@ -95,6 +95,7 @@
 
         </form>
       </header>
+      <p id="data-updated" class="data-note" role="status">Nessun dato sincronizzato in questa sessione.</p>
 
 
       <!-- MAIN METRICS -->
@@ -104,23 +105,27 @@
       >
 
         <article>
-          <span>Visite oggi</span>
+          <span>Pageviews oggi</span>
           <strong id="today-pv">—</strong>
+          <small id="today-detail">— UV · — IP</small>
         </article>
 
         <article>
-          <span>Visite ieri</span>
+          <span>Pageviews ieri</span>
           <strong id="yesterday-pv">—</strong>
+          <small id="yesterday-detail">— UV · — IP</small>
         </article>
 
         <article>
-          <span>Visite questa settimana</span>
+          <span>Pageviews questa settimana</span>
           <strong id="week-pv">—</strong>
+          <small id="week-detail">— UV · — IP</small>
         </article>
 
         <article>
-          <span>Visite questo mese</span>
+          <span>Pageviews questo mese</span>
           <strong id="month-pv">—</strong>
+          <small id="month-detail">— UV · — IP</small>
         </article>
 
       </section>
@@ -154,7 +159,7 @@
         <article class="panel">
 
           <div class="panel-head">
-            <h2>Pagine più visitate</h2>
+            <h2>Pagine più visitate del mese</h2>
             <span>PV</span>
           </div>
 
@@ -175,6 +180,7 @@
 
         <div class="geo-heading">
           <h2>Analisi geografica del traffico</h2>
+          <p id="geo-period" class="data-note">In attesa della connessione WordPress.</p>
           
         </div>
 
@@ -184,7 +190,7 @@
 
           <div class="panel-head">
             <h2>Traffico per Paese</h2>
-            <span>Share of Records</span>
+            <span>Quota visite</span>
           </div>
 
           <div id="geo-table"></div>
@@ -213,7 +219,7 @@
 
           <div class="panel-head">
             <h2>Mappa geografica</h2>
-            <span>Share of Records</span>
+            <span>Quota visite</span>
           </div>
 
           <div
@@ -225,6 +231,8 @@
 
       </section>
 
+  <p id="geo-attribution" class="data-note"></p>
+  <p class="data-note"><a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a> · CC BY 4.0</p>
     </section>
 
   </main>
@@ -234,10 +242,7 @@
   <script src="https://cdn.plot.ly/plotly-3.3.0.min.js"></script>
 
   <!-- EXISTING DASHBOARD -->
-  <script src="app.js"></script>
-
-  <!-- GEOGRAPHIC ANALYSIS -->
-  <script src="geo.js"></script>
+  <script type="module" src="app.js"></script>
 
 </body>
 </html>

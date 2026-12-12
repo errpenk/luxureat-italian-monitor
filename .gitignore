@@ -1,0 +1,6 @@
+node_modules/
+dist/
+wordpress-plugin/luxureat-monitor/vendor/
+wordpress-plugin/luxureat-monitor/data/
+wordpress-plugin/luxureat-monitor/assets/
+wordpress-plugin/luxureat-monitor/includes/countries.php

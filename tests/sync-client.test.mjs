@@ -1,0 +1,34 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {snapshotUrl,validateSnapshot} from '../sync-client.mjs';
+function fixture() {
+  const series = size => Array.from({length:3},(_,i)=>({label:['Oggi','Ieri','Prima'][i],labels:Array.from({length:size},(_,i)=>String(i)),values:Array(size).fill(0),total:0}));
+  const summary={monthPvEstimated:false};
+  for (const period of ['today','yesterday','week','month']) for (const metric of ['Pv','Uv','Ips']) summary[period+metric]=0;
+  return {schemaVersion:1,timezone:'Asia/Shanghai',updatedAt:'2026-12-12T10:00:00Z',summary,pages:[],geo:[],
+    dailySeries:series(24),weeklySeries:series(7),geoMeta:{from:null,to:null,scope:'retained',records:0,pageviews:0,uniqueIps:0,excludedIpCount:0,databaseBuild:'2026-12-01'}};
+}
+test('only the exact WordPress monitor origin and page can be connected',()=>{
+  assert.equal(snapshotUrl('https://luxureat.cn/wp-admin/admin.php?page=baiduseo#/monitor'),'https://luxureat.cn/wp-json/luxureat-monitor/v1/snapshot');
+  for(const url of ['http://luxureat.cn/wp-admin/admin.php?page=baiduseo','https://luxureat.cn.evil.test/wp-admin/admin.php?page=baiduseo','https://luxureat.cn@evil.test/wp-admin/admin.php?page=baiduseo','https://luxureat.cn/wp-admin/admin.php?page=users','https://luxureat.cn:444/wp-admin/admin.php?page=baiduseo']) assert.throws(()=>snapshotUrl(url));
+});
+test('empty data is a valid zero-traffic snapshot',()=>{
+  assert.deepEqual(validateSnapshot(fixture()).geo,[]);
+});
+test('partial, inconsistent, and estimated data are rejected',()=>{
+  let data=fixture(); data.summary.todayPv=-1; assert.throws(()=>validateSnapshot(data));
+  data=fixture(); data.dailySeries[0].values.pop(); assert.throws(()=>validateSnapshot(data));
+  data=fixture(); data.geoMeta.pageviews=5; assert.throws(()=>validateSnapshot(data));
+  data=fixture(); data.weeklySeries[0].total=12; assert.throws(()=>validateSnapshot(data));
+  data=fixture(); data.summary.monthPvEstimated=true; assert.throws(()=>validateSnapshot(data));
+  data=fixture(); data.summary.todayPv=5; assert.throws(()=>validateSnapshot(data));
+});
+test('the accepted payload excludes raw identifiers and untrusted colors',()=>{
+  const data=fixture(); data.ip='192.0.2.10'; data.cookie='private'; data.dailySeries[0].color='red; background:url(evil)';
+  data.geo=[{region:'Unknown',iso3:null,records:2,pageviews:3,newVisitors:1,uniqueIps:1,ip:'192.0.2.10'}];
+  Object.assign(data.geoMeta,{records:2,pageviews:3,uniqueIps:1});
+  const safe=validateSnapshot(data);
+  assert.equal(JSON.stringify(safe).includes('192.0.2.10'),false);
+  assert.equal('cookie' in safe,false);
+  assert.equal(safe.dailySeries[0].color,'#7c301e');
+});

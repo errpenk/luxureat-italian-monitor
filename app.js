@@ -1,6 +1,9 @@
+import { snapshotUrl, validateSnapshot } from './sync-client.mjs';
+import { renderGeo } from './geo.js';
+
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
-const SYNC_ENDPOINT = 'https://script.google.com/macros/s/AKfycbx1QrIUmTgO1K7gxTEBNq4_V41HdkJONC1ZT86xXna50ufxKI2HicvhIKnqywjq5oFn/exec';
 const $ = (id) => document.getElementById(id);
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
 async function sha256(value) {
   const bytes = new TextEncoder().encode(value);
@@ -26,6 +29,9 @@ function render(data) {
   const monthPv = data.summary?.monthPv;
   setMetric('month-pv', monthPv == null ? null : `${data.summary?.monthPvEstimated ? '≈ ' : ''}${Number(monthPv).toLocaleString('it-IT')}`);
   $('month-pv').title = data.summary?.monthPvEstimateNote || '';
+  for (const [id, prefix] of [['today-detail','today'],['yesterday-detail','yesterday'],['week-detail','week'],['month-detail','month']]) {
+    $(id).textContent = `${data.summary[prefix + 'Uv']} UV · ${data.summary[prefix + 'Ips']} IP`;
+  }
   renderRanked('pages', data.pages);
   renderLineChart('daily-chart', data.dailySeries, '24 ore');
   renderLineChart('weekly-chart', data.weeklySeries, '7 giorni');
@@ -49,19 +55,20 @@ function renderLineChart(id, series, label) {
   }).join(' ');
   const grid = [0, .25, .5, .75, 1].map((ratio) => `<line x1="${pad.left}" x2="${width - pad.right}" y1="${y(max * ratio)}" y2="${y(max * ratio)}" class="chart-grid"/><text x="${pad.left - 10}" y="${y(max * ratio) + 5}" text-anchor="end" class="chart-axis">${Math.round(max * ratio)}</text>`).join('');
   const paths = (series || []).map((item) => `<path d="${linePath(item.values)}" class="chart-line" style="--series-color:${item.color}"/>`).join('');
-  const dots = (series || []).flatMap((item) => item.values.map((value, index) => `<circle cx="${x(index)}" cy="${y(value)}" r="5" class="chart-dot" style="--series-color:${item.color}" data-label="${item.label}" data-index="${index}" data-value="${value}"/>`)).join('');
-  const labels = (series?.[0]?.labels || []).map((item, index) => `<text x="${x(index)}" y="${height - 14}" text-anchor="middle" class="chart-axis">${item}</text>`).join('');
-  const legend = (series || []).map((item) => `<span><i style="background:${item.color}"></i>${item.label}</span>`).join('');
-  const summary = (series || []).map((item) => `<span><i style="border-color:${item.color}"></i>${item.label} PV ${(item.total ?? item.values.reduce((total, value) => total + Number(value || 0), 0))}</span>`).join('');
+  const dots = (series || []).flatMap((item) => item.values.map((value, index) => `<circle cx="${x(index)}" cy="${y(value)}" r="5" class="chart-dot" style="--series-color:${item.color}" data-label="${escapeHtml(item.label)}" data-index="${index}" data-value="${value}"/>`)).join('');
+  const labels = (series?.[0]?.labels || []).map((item, index) => `<text x="${x(index)}" y="${height - 14}" text-anchor="middle" class="chart-axis">${escapeHtml(item)}</text>`).join('');
+  const legend = (series || []).map((item) => `<span><i style="background:${item.color}"></i>${escapeHtml(item.label)}</span>`).join('');
+  const summary = (series || []).map((item) => `<span><i style="border-color:${item.color}"></i>${escapeHtml(item.label)} PV ${(item.total ?? item.values.reduce((total, value) => total + Number(value || 0), 0))}</span>`).join('');
   chart.innerHTML = `<div class="chart-caption"><strong>${label}</strong><span>${legend}</span></div><div class="chart-canvas"><svg viewBox="0 0 ${width} ${height}" role="img"><rect class="chart-hit-area" x="${pad.left}" y="${pad.top}" width="${width - pad.left - pad.right}" height="${height - pad.top - pad.bottom}"/>${grid}<line class="chart-hover-line" x1="0" x2="0" y1="${pad.top}" y2="${height - pad.bottom}" hidden/>${paths}${dots}${labels}</svg><div class="chart-tooltip" hidden></div></div><div class="chart-summary">${summary}</div>`;
   const tooltip = chart.querySelector('.chart-tooltip');
   const hoverLine = chart.querySelector('.chart-hover-line');
   const svg = chart.querySelector('svg');
   const show = (event) => {
     const rect = svg.getBoundingClientRect();
-    const index = Math.max(0, Math.min(points - 1, Math.round(((event.clientX - rect.left) / rect.width) * (points - 1))));
-    const values = (series || []).map((item) => `<div><i style="background:${item.color}"></i>${item.label}: ${item.values[index] ?? 0} PV</div>`).join('');
-    tooltip.innerHTML = `<strong>${series?.[0]?.labels?.[index] || ''}</strong>${values}`;
+    const position = (event.clientX - rect.left) * width / rect.width;
+    const index = Math.max(0, Math.min(points - 1, Math.round((position-pad.left)/(width-pad.left-pad.right) * (points - 1))));
+    const values = (series || []).map((item) => `<div><i style="background:${item.color}"></i>${escapeHtml(item.label)}: ${item.values[index] ?? 0} PV</div>`).join('');
+    tooltip.innerHTML = `<strong>${escapeHtml(series?.[0]?.labels?.[index] || '')}</strong>${values}`;
     tooltip.hidden = false;
     tooltip.style.left = `${Math.max(14, Math.min(86, (x(index) / width) * 100))}%`;
     tooltip.style.top = '4%';
@@ -71,37 +78,71 @@ function renderLineChart(id, series, label) {
   svg.addEventListener('mouseleave', () => { tooltip.hidden = true; hoverLine.hidden = true; });
 }
 
-async function loadData() {
-  const response = await fetch('data.json', { cache: 'no-store' });
-  if (!response.ok) throw new Error('data.json non disponibile');
-  render(await response.json());
-}
-
-if (sessionStorage.getItem('luxureat-monitor-auth') === '1') { $('login').hidden = true; $('dashboard').hidden = false; loadData().catch(() => {}); }
-$('login-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const valid = (await sha256($('password').value)) === PASSWORD_SHA256;
-  if (!valid) { $('login-error').hidden = false; return; }
-  sessionStorage.setItem('luxureat-monitor-auth', '1');
-  $('login').hidden = true; $('dashboard').hidden = false; loadData().catch(() => {});
-});
-
-$('sync-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const link = $('monitor-link').value.trim();
-  if (!link.startsWith('https://')) return;
-  sessionStorage.setItem('luxureat-monitor-link', link);
-  $('sync-status').textContent = '链接已提交，正在等待同步。';
+function showStatus(message, failed = false) {
+  $('sync-status').textContent = message;
   $('sync-status').hidden = false;
-  fetch(SYNC_ENDPOINT, {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: {'Content-Type': 'text/plain;charset=utf-8'},
-    body: JSON.stringify({url: link})
-  }).catch(() => {
-    $('sync-status').textContent = '提交失败，请稍后重试。';
-  });
+  $('sync-status').classList.toggle('error', failed);
+}
+let controller;
+let refreshTimer;
+let lastSnapshot;
+async function refreshMonitor() {
+  let url;
+  try { url = snapshotUrl($('monitor-link').value.trim()); }
+  catch (error) { showStatus(error.message,true); return; }
+  controller?.abort();
+  const active = new AbortController();
+  controller = active;
+  showStatus('Analisi del traffico e dei Paesi in corso…');
+  let data;
+  try {
+    const response = await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.any([active.signal,AbortSignal.timeout(90000)])});
+    if (!response.ok) throw new Error(response.status === 401 || response.status === 403
+      ? 'Abilita i report aggregati in WordPress → Strumenti → Monitor SEO · Italiano.'
+      : `WordPress non disponibile (HTTP ${response.status}).`);
+    data = validateSnapshot(await response.json());
+    if (active.signal.aborted) return;
+  } catch (error) {
+    if (active.signal.aborted) return;
+    showStatus(`${error.name === 'TimeoutError' ? 'Tempo di attesa esaurito.' : error.message} I dati eventualmente visibili non sono stati aggiornati. Nuovo tentativo automatico tra 5 minuti.`,true);
+    return;
+  }
+  lastSnapshot = data;
+  render(data);
+  $('data-updated').textContent = `Aggiornato: ${new Date(data.updatedAt).toLocaleString('it-IT')} · Dati in ora di Pechino (UTC+8)`;
+  try {
+    await renderGeo(data.geo,data.geoMeta);
+    showStatus('Sincronizzato. Aggiornamento automatico ogni 5 minuti.');
+  } catch (error) { showStatus(error.message,true); }
+}
+function startMonitor() {
+  clearInterval(refreshTimer);
+  refreshMonitor();
+  refreshTimer = setInterval(refreshMonitor,300000);
+}
+function openDashboard() {
+  $('login').hidden = true;
+  $('dashboard').hidden = false;
+  if ($('monitor-link').value) startMonitor();
+  else showStatus('Invia il link SEO合集 per caricare le statistiche aggiornate.');
+}
+$('login-form').addEventListener('submit',async event => {
+  event.preventDefault();
+  if ((await sha256($('password').value)) !== PASSWORD_SHA256) { $('login-error').hidden = false; return; }
+  sessionStorage.setItem('luxureat-monitor-auth','1');
+  openDashboard();
 });
-
-const savedLink = sessionStorage.getItem('luxureat-monitor-link');
-if (savedLink) $('monitor-link').value = savedLink;
+$('sync-form').addEventListener('submit',event => {
+  event.preventDefault();
+  const link=$('monitor-link').value.trim();
+  try { snapshotUrl(link); } catch (error) { showStatus(error.message,true); return; }
+  localStorage.setItem('luxureat-monitor-link',link);
+  startMonitor();
+});
+const savedLink=localStorage.getItem('luxureat-monitor-link') || sessionStorage.getItem('luxureat-monitor-link');
+if (savedLink) $('monitor-link').value=savedLink;
+if (sessionStorage.getItem('luxureat-monitor-auth') === '1') openDashboard();
+// Catch up when a sleeping/background tab becomes visible again.
+document.addEventListener('visibilitychange',() => {
+  if (!document.hidden && !$('dashboard').hidden && $('monitor-link').value && (!lastSnapshot || Date.now()-Date.parse(lastSnapshot.updatedAt)>300000)) refreshMonitor();
+});

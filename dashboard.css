@@ -419,3 +419,7 @@
   }
 
 }
+
+.metrics small { display:block; margin-top:8px; color:#71695e; font-size:13px; }
+.data-note { color:#71695e; font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
+.sync-status { max-width:46rem; }
