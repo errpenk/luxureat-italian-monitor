@@ -1,5 +1,5 @@
-import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot } from './sync-client.mjs?v=20261212-autoload';
-import { renderGeo } from './geo.js?v=20261212-autoload';
+import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot } from './sync-client.mjs?v=20261212-chart-controls';
+import { renderGeo } from './geo.js?v=20261212-chart-controls';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
 const $ = (id) => document.getElementById(id);
@@ -32,7 +32,7 @@ function render(data) {
   for (const [id, prefix] of [['today-detail','today'],['yesterday-detail','yesterday'],['week-detail','week'],['month-detail','month']]) {
     $(id).textContent = `${data.summary[prefix + 'Uv']} UV · ${data.summary[prefix + 'Ips']} IP`;
   }
-  renderRanked('pages', data.pages);
+  renderRanked('pages', data.pages.slice(0, 5));
   renderLineChart('daily-chart', data.dailySeries, '24 ore');
   renderLineChart('weekly-chart', data.weeklySeries, '7 giorni');
 }

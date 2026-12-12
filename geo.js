@@ -7,9 +7,9 @@ export async function renderGeo(rows, meta) {
     pageviews:minor.reduce((s,r)=>s+r.pageviews,0),uniqueIps:minor.reduce((s,r)=>s+r.uniqueIps,0),
     percentage:minor.reduce((s,r)=>s+r.percentage,0)});
   document.getElementById('geo-period').textContent = meta.from
-    ? `Tutti i dati conservati: ${meta.from.slice(0,10)} – ${meta.to.slice(0,10)} · ${meta.records} visite · ${meta.uniqueIps} IP · ${meta.pageviews} PV · IP interni esclusi: ${meta.excludedIpCount}`
+    ? `Tutti i dati conservati: ${meta.from.slice(0,10)} – ${meta.to.slice(0,10)} · ${meta.records} visite · ${meta.uniqueIps} IP · ${meta.pageviews} PV`
     : 'Nessuna visita registrata nel periodo disponibile.';
-  document.getElementById('geo-attribution').textContent = `Geolocalizzazione per Paese · Database ${meta.databaseBuild || 'DB-IP Lite'} · La quota è calcolata sulle visite, non sugli IP unici.`;
+  document.getElementById('geo-attribution').textContent = `Geolocalizzazione per Paese · Database ${meta.databaseBuild || 'DB-IP Lite'}`;
   const table = document.createElement('table');
   table.className = 'geo-table';
   const head = table.createTHead().insertRow();
@@ -24,11 +24,16 @@ export async function renderGeo(rows, meta) {
   if (!rows.length) { const cell = body.insertRow().insertCell(); cell.colSpan=4; cell.textContent='Nessun dato disponibile.'; }
   document.getElementById('geo-table').replaceChildren(table);
   if (!window.Plotly) throw new Error('Impossibile caricare i grafici geografici. I totali e la tabella sono aggiornati.');
-  const layout = {margin:{t:35,b:80,l:50,r:20},height:430,paper_bgcolor:'#fff',plot_bgcolor:'#fff',font:{family:'Times New Roman'},
+  const layout = {margin:{t:45,b:80,l:50,r:20},height:430,paper_bgcolor:'#fff',plot_bgcolor:'#fff',font:{family:'Times New Roman'},
+    dragmode:false, hovermode:'closest',
     xaxis:{title:{text:'Paese'}},yaxis:{title:{text:'Quota visite (%)'},rangemode:'tozero'}};
   await Plotly.react('geo-bar',[{type:'bar',x:visible.map(r=>r.region),y:visible.map(r=>r.percentage),
     text:visible.map(r=>`${r.percentage.toFixed(1)}%`),textposition:'outside',marker:{color:visible.map(r=>r.percentage),colorscale:'YlOrRd',showscale:false},
-    customdata:visible.map(r=>r.pageviews),hovertemplate:'<b>%{x}</b><br>Quota visite: %{y:.1f}%<br>Pageviews: %{customdata}<extra></extra>'}],layout,{responsive:true,displaylogo:false});
+    customdata:visible.map(r=>r.pageviews),hovertemplate:'<b>%{x}</b><br>Quota visite: %{y:.1f}%<br>Pageviews: %{customdata}<extra></extra>'}],layout,{
+      responsive:true,displaylogo:false,displayModeBar:true,
+      scrollZoom:false,doubleClick:false,showAxisDragHandles:false,showAxisRangeEntryBoxes:false,
+      modeBarButtons:[['zoomIn2d','zoomOut2d','resetScale2d','autoScale2d']]
+    });
   const mapped = detailed.filter(r=>r.iso3);
   await Plotly.react('geo-map',[{type:'choropleth',locationmode:'ISO-3',locations:mapped.map(r=>r.iso3),z:mapped.map(r=>r.percentage),
     text:mapped.map(r=>r.region),customdata:mapped.map(r=>r.pageviews),colorscale:'YlOrRd',colorbar:{title:{text:'%'}},
