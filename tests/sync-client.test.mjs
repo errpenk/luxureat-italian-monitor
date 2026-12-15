@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULT_MONITOR_LINK,chinaShares,recentSummary,resolveMonitorLink,snapshotUrl,validateSnapshot} from '../sync-client.mjs';
+import {DEFAULT_MONITOR_LINK,chinaShares,highestChinaShare,recentSummary,resolveMonitorLink,snapshotUrl,validateSnapshot} from '../sync-client.mjs';
 function fixture() {
   const series = size => Array.from({length:3},(_,i)=>({label:['Oggi','Ieri','Prima'][i],labels:Array.from({length:size},(_,i)=>String(i)),values:Array(size).fill(0),total:0}));
   const summary={monthPvEstimated:false};
@@ -53,6 +53,32 @@ test('missing China data and zero denominators never produce a misleading percen
   assert.deepEqual(chinaShares(validateSnapshot(data).summary).map(x=>x.share),['—','—','—']);
   data.summary.monthPv=1;
   assert.equal(chinaShares(validateSnapshot(data).summary)[0].share,'0,0%');
+});
+test('China selects the largest unrounded share independently for each period',()=>{
+  const data = fixture();
+  Object.assign(data.summary,{
+    monthPv:200,monthUv:80,monthIps:40,monthChina:{pv:50,uv:35,ips:20,ip:'private'},
+    todayUv:30,todayIps:28,todayVisits:35,todayChina:{pv:0,uv:15,ips:12,visits:20},
+    weekUv:8,weekIps:4,weekChina:{pv:0,uv:5,ips:2}
+  });
+  const summary=validateSnapshot(data).summary;
+  assert.equal(highestChinaShare(summary,'yesterday'),null);
+  assert.equal(highestChinaShare(summary,'month').share,'50,0%');
+  assert.equal(highestChinaShare(summary,'today').share,'57,1%');
+  assert.equal(highestChinaShare(summary,'today').label,'delle visite');
+  assert.equal(highestChinaShare(summary,'week').label,'dei visitatori unici');
+  assert.equal('ip' in summary.monthChina,false);
+  data.summary.monthChina.uv=81;
+  assert.throws(()=>validateSnapshot(data));
+});
+test('zero denominators are skipped and rounding happens after selection',()=>{
+  const summary = {todayPv:10000,todayUv:5000,todayIps:0,todayVisits:0,
+    todayChina:{pv:5001,uv:2500,ips:0,visits:0}};
+  assert.equal(highestChinaShare(summary,'today').label,'delle pagine viste');
+  assert.equal(highestChinaShare(summary,'today').share,'50,0%');
+  summary.todayPv=summary.todayUv=0;
+  summary.todayChina.pv=summary.todayChina.uv=0;
+  assert.equal(highestChinaShare(summary,'today'),null);
 });
 test('only recent same-day Beijing summaries can be displayed during a live refresh',()=>{
   const data=fixture();

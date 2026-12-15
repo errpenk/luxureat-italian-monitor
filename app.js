@@ -1,4 +1,4 @@
-import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, chinaShares, recentSummary } from './sync-client.mjs?v=20261215-cn';
+import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, chinaShares, highestChinaShare, recentSummary } from './sync-client.mjs?v=20261215-cards';
 import { renderGeo } from './geo.js?v=20261215-cn';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
@@ -29,9 +29,13 @@ function renderMetrics(data) {
   const monthPv = data.summary?.monthPv;
   setMetric('month-pv', monthPv == null ? null : `${data.summary?.monthPvEstimated ? '≈ ' : ''}${Number(monthPv).toLocaleString('it-IT')}`);
   $('month-pv').title = data.summary?.monthPvEstimateNote || '';
-  for (const [id, prefix] of [['today-detail','today'],['yesterday-detail','yesterday'],['week-detail','week'],['month-detail','month']]) {
-    $(id).textContent = `${data.summary[prefix + 'Uv']} UV · ${data.summary[prefix + 'Ips']} IP`;
+  for (const period of ['today','yesterday','week']) {
+    const best = highestChinaShare(data.summary, period);
+    const detail = $(period + '-detail');
+    detail.textContent = best ? `Cina · ${best.share} ${best.label}` : 'Cina · —';
+    detail.title = best ? 'Quota più alta per la Cina tra visite, visitatori unici, pagine viste e indirizzi distinti.' : '';
   }
+  $('month-detail').textContent = `${data.summary.monthUv} UV · ${data.summary.monthIps} IP`;
   const china = $('month-china');
   const shares = chinaShares(data.summary);
   china.hidden = !shares.length;
@@ -106,7 +110,7 @@ function showStatus(message, failed = false) {
 }
 let controller;
 let refreshTimer;
-const summaryKey = 'luxureat-monitor-summary-v1';
+const summaryKey = 'luxureat-monitor-summary-v2';
 let lastUpdated = 0;
 let fetching = false;
 let monitorLink = DEFAULT_MONITOR_LINK;
@@ -128,7 +132,7 @@ async function refreshMonitor() {
       if (!lastUpdated) {
         for (const prefix of ['today','yesterday','week','month']) {
           setMetric(prefix + '-pv', null);
-          setMetric(prefix + '-detail', '— UV · — IP');
+          setMetric(prefix + '-detail', prefix === 'month' ? '— UV · — IP' : 'Cina · —');
         }
         $('month-china').hidden = $('data-updated').hidden = true;
       }

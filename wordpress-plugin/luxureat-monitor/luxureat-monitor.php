@@ -2,7 +2,7 @@
 /**
  * Plugin Name: LuxurEat Italian Monitor Connector
  * Description: Collega il monitor italiano alle statistiche SEO合集, con geolocalizzazione locale e accesso amministratore.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires PHP: 8.0
  */
 if (!defined('ABSPATH')) exit;
@@ -15,17 +15,34 @@ add_action('admin_menu', static function () {
     add_management_page('Monitor SEO · Italiano', 'Monitor SEO · Italiano', 'manage_options', 'luxureat-monitor', 'luxureat_monitor_page');
 });
 
+// Never accept a client-supplied forwarding header as the administrator's address.
+function luxureat_monitor_current_ip(): ?string {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return null;
+    return inet_ntop(inet_pton($ip));
+}
+
 function luxureat_monitor_page() {
     if (!current_user_can('manage_options')) wp_die('Accesso non autorizzato');
     echo '<div class="wrap"><h1>Monitor SEO · Italiano</h1><p>Apri il monitor e invia il link della pagina SEO合集. Con i report aggregati abilitati il monitor si aggiorna automaticamente, senza mantenere aperto WordPress.</p><p><a class="button button-primary" href="' . esc_url(LUXUREAT_MONITOR_URL) . '" target="_blank" rel="noopener">Apri il monitor italiano</a></p>';
     echo '<h2>Escludi gli IP interni</h2><p>Una voce per riga. Il filtro si applica ai grafici del monitor italiano e non modifica i dati originali.</p><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="luxureat_monitor_settings">';
     wp_nonce_field('luxureat_monitor_settings');
     echo '<textarea name="excluded_ips" rows="8" cols="50" aria-label="IP interni esclusi">' . esc_textarea(implode("\n", get_option('luxureat_monitor_excluded_ips', []))) . '</textarea>';
+    $current = luxureat_monitor_current_ip();
+    if ($current) {
+        if (in_array($current, get_option('luxureat_monitor_excluded_ips', []), true)) {
+            echo '<p>La connessione attuale è già esclusa.</p>';
+        } else {
+            echo '<p><label><input type="checkbox" name="exclude_current" value="1"> Escludi anche la connessione attuale (' . esc_html($current) . ')</label></p>';
+            echo '<p>Il filtro include le visite precedenti e tutti i dispositivi che condividono questo indirizzo. Se cambia, aggiungi il nuovo indirizzo.</p>';
+            wp_nonce_field('luxureat_monitor_current_' . $current, 'current_nonce', false);
+        }
+    }
     echo '<p><label><input type="checkbox" name="public_reporting" value="1" ' . checked((bool)get_option('luxureat_monitor_public_reporting'), true, false) . '> Consenti la lettura pubblica dei soli report aggregati (PV, UV, IP totali, Paesi e pagine pubbliche). Nessun IP o identificatore individuale viene esportato.</label></p>';
     submit_button('Salva esclusioni');
     echo '</form><p>Geolocalizzazione per Paese: <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP Lite</a> (CC BY 4.0). La posizione IP è una stima e non identifica la posizione fisica del visitatore.</p></div>';
     echo '<div class="wrap"><h2>Stato della connessione</h2><button class="button" id="monitor-check">Verifica statistiche</button><pre id="monitor-check-result" role="status" style="white-space:pre-wrap"></pre></div>';
-    wp_enqueue_script('luxureat-monitor-check', plugins_url('assets/check.js', __FILE__), [], '1.1.0', true);
+    wp_enqueue_script('luxureat-monitor-check', plugins_url('assets/check.js', __FILE__), [], '1.2.0', true);
     wp_add_inline_script('luxureat-monitor-check', 'window.LuxureatMonitorCheck=' . wp_json_encode(['url' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('luxureat_monitor_snapshot')]) . ';', 'before');
 }
 
@@ -33,6 +50,12 @@ add_action('admin_post_luxureat_monitor_settings', static function () {
     if (!current_user_can('manage_options')) wp_die('Accesso non autorizzato');
     check_admin_referer('luxureat_monitor_settings');
     $ips = preg_split('/[\s,;]+/', trim(wp_unslash($_POST['excluded_ips'] ?? '')), -1, PREG_SPLIT_NO_EMPTY);
+    if (!empty($_POST['exclude_current'])) {
+        $current = luxureat_monitor_current_ip();
+        if (!$current) wp_die('Indirizzo pubblico non disponibile.');
+        check_admin_referer('luxureat_monitor_current_' . $current, 'current_nonce');
+        $ips[] = $current;
+    }
     if (count($ips) > 1000) wp_die('Massimo 1000 IP');
     foreach ($ips as &$ip) {
         if (!filter_var($ip, FILTER_VALIDATE_IP)) wp_die('Indirizzo IP non valido. Nessuna modifica salvata.');
@@ -54,7 +77,7 @@ function luxureat_monitor_db_path() {
 
 function luxureat_monitor_snapshot() {
     $cached = get_transient('luxureat_monitor_snapshot');
-    if (isset($cached['summary']['monthChina'], $cached['updatedAt']) &&
+    if (isset($cached['summary']['todayChina']['visits'], $cached['updatedAt']) &&
         gmdate('Y-m-d', strtotime($cached['updatedAt']) + 8 * HOUR_IN_SECONDS) === gmdate('Y-m-d', time() + 8 * HOUR_IN_SECONDS)) return $cached;
     $reader = null;
     try {

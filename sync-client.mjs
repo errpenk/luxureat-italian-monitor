@@ -54,25 +54,33 @@ export function validateSnapshot(input) {
       excludedIpCount:m.excludedIpCount,databaseBuild: text(m.databaseBuild,20) ? m.databaseBuild : null,provider:'DB-IP Lite'}};
 }
 
+const metrics = [
+  ['visits','Visits','delle visite'],
+  ['uv','Uv','dei visitatori unici'],
+  ['pv','Pv','delle pagine viste'],
+  ['ips','Ips','degli indirizzi unici']
+];
+
 export function validateSummary(input) {
   const summary = {};
   for (const period of ['today','yesterday','week','month']) {
-    for (const metric of ['Pv','Uv','Ips']) {
-      const key = period + metric;
+    const china = period + 'China';
+    if (input?.[china] != null) summary[china] = {};
+    for (const [metric, suffix] of metrics) {
+      const key = period + suffix;
+      // The previous connector only reported monthly China totals, without visits.
+      if (metric === 'visits' && input?.[key] == null && input?.[china]?.visits == null) continue;
       if (!count(input?.[key])) throw new Error('Totali del traffico non validi.');
       summary[key] = input[key];
+      if (summary[china]) {
+        const value = input[china][metric];
+        if (!count(value) || value > summary[key]) throw new Error('Dati per la Cina non validi.');
+        summary[china][metric] = value;
+      }
     }
   }
   if (input.monthPvEstimated !== false) throw new Error('Il totale mensile deve essere misurato.');
   summary.monthPvEstimated = false;
-  if (input.monthChina != null) {
-    summary.monthChina = {};
-    for (const [key, total] of [['pv','monthPv'], ['uv','monthUv'], ['ips','monthIps']]) {
-      const value = input.monthChina[key];
-      if (!count(value) || value > summary[total]) throw new Error('Dati mensili per la Cina non validi.');
-      summary.monthChina[key] = value;
-    }
-  }
   return summary;
 }
 
@@ -83,6 +91,19 @@ export function chinaShares(summary) {
     const value = summary.monthChina[key];
     return {label, value, total:summary[total], share:summary[total] ? percent.format(value / summary[total]) : '—'};
   });
+}
+
+export function highestChinaShare(summary, period) {
+  const china = summary[period + 'China'];
+  if (!china) return null;
+  let best = null;
+  for (const [metric, suffix, label] of metrics) {
+    const total = summary[period + suffix];
+    if (!total) continue;
+    const ratio = china[metric] / total;
+    if (!best || ratio > best.ratio) best = {label, ratio, share:percent.format(ratio)};
+  }
+  return best;
 }
 
 export function recentSummary(cached, now = Date.now()) {
