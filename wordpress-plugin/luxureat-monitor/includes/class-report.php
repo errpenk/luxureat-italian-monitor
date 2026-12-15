@@ -56,6 +56,18 @@ final class Report {
         return [' WHERE ' . implode(' AND ', $clauses), $args];
     }
 
+    private function totals(DateTimeImmutable $start, DateTimeImmutable $end, ?array $ips = null): array {
+        if ($ips === []) return ['pv' => 0, 'uv' => 0, 'ips' => 0];
+        [$where, $args] = $this->where($start, $end);
+        if ($ips !== null) {
+            $where .= ' AND ip IN (' . implode(',', array_fill(0, count($ips), '%s')) . ')';
+            array_push($args, ...$ips);
+        }
+        $rows = $this->query("SELECT COUNT(*) AS pv, COUNT(DISTINCT NULLIF(shibie,'')) AS uv,
+            COUNT(DISTINCT NULLIF(ip,'')) AS ips FROM {$this->table}{$where}", $args);
+        return array_map('intval', $rows[0]);
+    }
+
     private function buckets(DateTimeImmutable $start, string $step, int $size, string $format): array {
         $date = $start;
         $cases = [];
@@ -91,12 +103,8 @@ final class Report {
         ];
         $summary = [];
         foreach ($periods as $name => [$start, $end]) {
-            [$where, $args] = $this->where($start, $end);
-            $rows = $this->query("SELECT COUNT(*) AS pv, COUNT(DISTINCT NULLIF(shibie,'')) AS uv,
-                COUNT(DISTINCT NULLIF(ip,'')) AS ips FROM {$this->table}{$where}", $args);
-            $summary[$name . 'Pv'] = (int)($rows[0]['pv'] ?? 0);
-            $summary[$name . 'Uv'] = (int)($rows[0]['uv'] ?? 0);
-            $summary[$name . 'Ips'] = (int)($rows[0]['ips'] ?? 0);
+            $counts = $this->totals($start, $end);
+            foreach ($counts as $key => $value) $summary[$name . ucfirst($key)] = $value;
         }
         $summary['monthPvEstimated'] = false;
 
@@ -143,12 +151,15 @@ final class Report {
             MIN(time) AS firstTime, MAX(time) AS lastTime
             FROM {$this->table}{$where} GROUP BY ip", $args);
         $geo = [];
+        $chinaIps = [];
+        $monthStart = $month->setTimezone($this->storage)->format('Y-m-d H:i:s');
         $uniqueIps = [];
         $first = null;
         $last = null;
         foreach ($grouped as $row) {
             $location = ($this->locate)((string)$row['ip']);
             $code = $location['iso3'] ?? 'Unknown';
+            if ($code === 'CHN' && $row['lastTime'] >= $monthStart) $chinaIps[] = $row['ip'];
             if (!isset($geo[$code])) {
                 $geo[$code] = ['region' => $location['region'] ?? 'Unknown', 'iso3' => $location['iso3'] ?? null,
                     'records' => 0, 'pageviews' => 0, 'newVisitors' => 0, 'uniqueIps' => 0];
@@ -165,6 +176,9 @@ final class Report {
             if ($first === null || $row['firstTime'] < $first) $first = $row['firstTime'];
             if ($last === null || $row['lastTime'] > $last) $last = $row['lastTime'];
         }
+        // Count distinct visitors across all Chinese IPs together, using the same
+        // month boundaries, exclusions and database collation as the card totals.
+        $summary['monthChina'] = $this->totals($month, $periods['month'][1], $chinaIps);
         $geo = array_values($geo);
         usort($geo, static fn($a, $b) => $b['records'] <=> $a['records']);
         $format = fn($value) => $value ? (new DateTimeImmutable($value, $this->storage))->setTimezone($this->display)->format('Y-m-d H:i:s') : null;

@@ -39,4 +39,45 @@ check($db->queries[4][1][0]==='2026-12-09 22:30:00','first bucket boundary must 
 $db->last_error='table unavailable';
 try { $report->snapshot(); throw new RuntimeException('query failures must not return zero traffic'); }
 catch (RuntimeException $error) { check(str_contains($error->getMessage(),'Impossibile leggere'),'database failure must be explicit'); }
+
+check($data['summary']['monthChina'] === ['pv'=>0,'uv'=>0,'ips'=>0], 'no Chinese IPs must give zero counts');
+
+// Exercise the actual SQL, including Beijing midnight, repeat visits across IPs,
+// an excluded IP, an unknown address, and traffic retained from last month.
+final class TrafficDatabase {
+    public $prefix = 'wp_';
+    public $last_error = '';
+    public PDO $db;
+    private array $args = [];
+    public function __construct() {
+        $this->db = new PDO('sqlite::memory:');
+        $this->db->exec("CREATE TABLE wp_baiduseo_liuliang (time TEXT, ip TEXT, shibie TEXT, url TEXT DEFAULT '/', status INTEGER DEFAULT 1, is_new INTEGER DEFAULT 0)");
+    }
+    public function prepare($sql, $args) {
+        $this->args = $args;
+        return str_replace(['%s','%d'], '?', $sql);
+    }
+    public function get_results($sql, $format) {
+        $statement = $this->db->prepare($sql);
+        $statement->execute($this->args);
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+}
+$traffic = new TrafficDatabase();
+$traffic->db->exec("INSERT INTO wp_baiduseo_liuliang(time,ip,shibie) VALUES
+    ('2026-11-30 15:59:59','192.0.2.1','previous'),
+    ('2026-11-30 16:00:00','192.0.2.1','repeat'),
+    ('2026-12-01 01:00:00','192.0.2.2','repeat'),
+    ('2026-12-02 01:00:00','192.0.2.2','second'),
+    ('2026-12-02 02:00:00','192.0.2.2',''),
+    ('2026-12-02 03:00:00','192.0.2.3','excluded'),
+    ('2026-12-02 04:00:00','198.51.100.1','third'),
+    ('2026-12-02 05:00:00','','fourth')");
+$report = new LuxureatMonitor\Report($traffic, new DateTimeZone('UTC'), ['192.0.2.3'],
+    static fn($ip) => str_starts_with($ip, '192.0.2.') ? ['region'=>'China','iso3'=>'CHN'] : null);
+$data = $report->snapshot(new DateTimeImmutable('2026-12-12T00:30:00+08:00'));
+check($data['summary']['monthChina'] === ['pv'=>4,'uv'=>2,'ips'=>2], 'China must count monthly distinct visitors and IPs');
+check($data['summary']['monthPv']===6 && $data['summary']['monthUv']===4 && $data['summary']['monthIps']===3, 'month denominators must include unknown geography');
+check($data['geoMeta']['pageviews']===7, 'retained geography must not be narrowed to the month');
+check(!str_contains(json_encode($data),'192.0.2.') && !str_contains(json_encode($data),'repeat'), 'only aggregated statistics may leave WordPress');
 echo "Report aggregation, privacy, time boundaries, and failure handling passed.\n";

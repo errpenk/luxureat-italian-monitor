@@ -19,16 +19,7 @@ export function resolveMonitorLink(savedLink) {
 export function validateSnapshot(input) {
   if (!input || input.schemaVersion !== 1 || input.timezone !== 'Asia/Shanghai' ||
       !text(input.updatedAt, 30) || !Number.isFinite(Date.parse(input.updatedAt))) throw new Error('Formato delle statistiche non valido.');
-  const summary = {};
-  for (const period of ['today','yesterday','week','month']) {
-    for (const metric of ['Pv','Uv','Ips']) {
-      const key = period + metric;
-      if (!count(input.summary?.[key])) throw new Error('Totali del traffico non validi.');
-      summary[key] = input.summary[key];
-    }
-  }
-  if (input.summary.monthPvEstimated !== false) throw new Error('Il totale mensile deve essere misurato.');
-  summary.monthPvEstimated = false;
+  const summary = validateSummary(input.summary);
   function series(rows, size) {
     if (!Array.isArray(rows) || rows.length !== 3) throw new Error('Serie temporale incompleta.');
     return rows.map((row, i) => {
@@ -61,4 +52,42 @@ export function validateSnapshot(input) {
     dailySeries, weeklySeries,
     geoMeta: {from:m.from,to:m.to,scope:m.scope,records:m.records,pageviews:m.pageviews,uniqueIps:m.uniqueIps,
       excludedIpCount:m.excludedIpCount,databaseBuild: text(m.databaseBuild,20) ? m.databaseBuild : null,provider:'DB-IP Lite'}};
+}
+
+export function validateSummary(input) {
+  const summary = {};
+  for (const period of ['today','yesterday','week','month']) {
+    for (const metric of ['Pv','Uv','Ips']) {
+      const key = period + metric;
+      if (!count(input?.[key])) throw new Error('Totali del traffico non validi.');
+      summary[key] = input[key];
+    }
+  }
+  if (input.monthPvEstimated !== false) throw new Error('Il totale mensile deve essere misurato.');
+  summary.monthPvEstimated = false;
+  if (input.monthChina != null) {
+    summary.monthChina = {};
+    for (const [key, total] of [['pv','monthPv'], ['uv','monthUv'], ['ips','monthIps']]) {
+      const value = input.monthChina[key];
+      if (!count(value) || value > summary[total]) throw new Error('Dati mensili per la Cina non validi.');
+      summary.monthChina[key] = value;
+    }
+  }
+  return summary;
+}
+
+const percent = new Intl.NumberFormat('it-IT', {style:'percent', minimumFractionDigits:1, maximumFractionDigits:1});
+export function chinaShares(summary) {
+  if (!summary.monthChina) return [];
+  return [['PV','pv','monthPv'], ['UV','uv','monthUv'], ['IP','ips','monthIps']].map(([label,key,total]) => {
+    const value = summary.monthChina[key];
+    return {label, value, total:summary[total], share:summary[total] ? percent.format(value / summary[total]) : '—'};
+  });
+}
+
+export function recentSummary(cached, now = Date.now()) {
+  const time = Date.parse(cached?.updatedAt);
+  const beijingDay = ms => Math.floor((ms + 8 * 3600000) / 86400000);
+  if (!Number.isFinite(time) || time > now || now - time >= 300000 || beijingDay(time) !== beijingDay(now)) return null;
+  return {updatedAt:cached.updatedAt, summary:validateSummary(cached.summary)};
 }

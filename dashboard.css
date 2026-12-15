@@ -455,3 +455,24 @@
 .geo-other-scroll { max-height: 360px; overflow: auto; overscroll-behavior: contain; }
 .geo-other-scroll:focus-visible { outline: 2px solid #555; outline-offset: -2px; }
 .geo-other-table th { position: sticky; top: 0; z-index: 1; padding-top: 16px; background: #fafafa; }
+
+#month-china:not([hidden]) {
+  border-top: 1px solid #e9e5e0;
+  padding-top: 7px;
+  color: #7c301e;
+  line-height: 1.45;
+}
+#month-china[hidden] { display: none; }
+#month-china b { font-weight: 600; }
+#month-china span { color: inherit; font-size: inherit; white-space: nowrap; }
+#geo-bar { min-height: 430px; }
+#geo-map { min-height: 520px; }
+@media (max-width: 720px) {
+  .topbar .brand-logo { width: 140px; margin-bottom: 12px; }
+  .metrics article > span { display: block; min-height: 2.4em; line-height: 1.2; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metrics article { padding: 16px 12px; }
+  .metrics small { line-height: 1.45; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .ranked li { overflow-wrap: anywhere; }
+}

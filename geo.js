@@ -8,7 +8,42 @@ export function groupGeography(rows, total) {
   return {detailed, minor, visible};
 }
 
-export async function renderGeo(rows, meta) {
+let plotlyLoading;
+function loadPlotly() {
+  if (window.Plotly) return Promise.resolve();
+  if (!plotlyLoading) {
+    plotlyLoading = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.plot.ly/plotly-3.3.0.min.js';
+      script.onload = resolve;
+      script.onerror = () => {
+        plotlyLoading = null;
+        reject(new Error('Grafici geografici non disponibili. I totali e la tabella sono aggiornati.'));
+      };
+      document.head.append(script);
+    });
+  }
+  return plotlyLoading;
+}
+
+function nearCharts(signal) {
+  if (!window.IntersectionObserver || window.Plotly || signal.aborted) return;
+  return new Promise(resolve => {
+    const done = () => {
+      observer.disconnect();
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) done();
+    }, {rootMargin:'650px 0px'});
+    signal.addEventListener('abort', done, {once:true});
+    observer.observe(document.getElementById('geo-bar'));
+    observer.observe(document.getElementById('geo-map'));
+  });
+}
+
+export async function renderGeo(rows, meta, signal) {
   const {detailed, minor, visible} = groupGeography(rows, meta.records);
   const otherWasOpen = document.getElementById('geo-other-toggle')?.getAttribute('aria-expanded') === 'true';
   document.getElementById('geo-period').textContent = meta.from
@@ -79,6 +114,10 @@ export async function renderGeo(rows, meta) {
   }
   if (!rows.length) { const cell = body.insertRow().insertCell(); cell.colSpan=4; cell.textContent='Nessun dato disponibile.'; }
   document.getElementById('geo-table').replaceChildren(table);
+  await nearCharts(signal);
+  if (signal.aborted) return;
+  await loadPlotly();
+  if (signal.aborted) return;
   if (!window.Plotly) throw new Error('Impossibile caricare i grafici geografici. I totali e la tabella sono aggiornati.');
   const layout = {margin:{t:45,b:80,l:50,r:20},height:430,paper_bgcolor:'#fff',plot_bgcolor:'#fff',font:{family:'Times New Roman'},
     dragmode:false, hovermode:'closest',
@@ -90,6 +129,7 @@ export async function renderGeo(rows, meta) {
       scrollZoom:false,doubleClick:false,showAxisDragHandles:false,showAxisRangeEntryBoxes:false,
       modeBarButtons:[['zoomIn2d','zoomOut2d','resetScale2d','autoScale2d']]
     });
+  if (signal.aborted) return;
   const mapped = detailed.filter(r=>r.iso3);
   await Plotly.react('geo-map',[{type:'choropleth',locationmode:'ISO-3',locations:mapped.map(r=>r.iso3),z:mapped.map(r=>r.percentage),
     text:mapped.map(r=>r.region),customdata:mapped.map(r=>r.pageviews),colorscale:'YlOrRd',colorbar:{title:{text:'%'}},

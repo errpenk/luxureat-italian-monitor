@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULT_MONITOR_LINK,resolveMonitorLink,snapshotUrl,validateSnapshot} from '../sync-client.mjs';
+import {DEFAULT_MONITOR_LINK,chinaShares,recentSummary,resolveMonitorLink,snapshotUrl,validateSnapshot} from '../sync-client.mjs';
 function fixture() {
   const series = size => Array.from({length:3},(_,i)=>({label:['Oggi','Ieri','Prima'][i],labels:Array.from({length:size},(_,i)=>String(i)),values:Array(size).fill(0),total:0}));
   const summary={monthPvEstimated:false};
@@ -36,4 +36,30 @@ test('the accepted payload excludes raw identifiers and untrusted colors',()=>{
   assert.equal(JSON.stringify(safe).includes('192.0.2.10'),false);
   assert.equal('cookie' in safe,false);
   assert.equal(safe.dailySeries[0].color,'#7c301e');
+});
+test('China shares use each corresponding monthly count, with Italian decimal commas',()=>{
+  const data = fixture();
+  Object.assign(data.summary,{monthPv:200,monthUv:80,monthIps:40,monthChina:{pv:50,uv:35,ips:20,ip:'private'}});
+  const summary=validateSnapshot(data).summary;
+  assert.deepEqual(chinaShares(summary).map(x=>x.share),['25,0%','43,8%','50,0%']);
+  assert.equal('ip' in summary.monthChina,false);
+  data.summary.monthChina.uv=81;
+  assert.throws(()=>validateSnapshot(data));
+});
+test('missing China data and zero denominators never produce a misleading percentage',()=>{
+  const data=fixture();
+  assert.deepEqual(chinaShares(validateSnapshot(data).summary),[]);
+  data.summary.monthChina={pv:0,uv:0,ips:0};
+  assert.deepEqual(chinaShares(validateSnapshot(data).summary).map(x=>x.share),['—','—','—']);
+  data.summary.monthPv=1;
+  assert.equal(chinaShares(validateSnapshot(data).summary)[0].share,'0,0%');
+});
+test('only recent same-day Beijing summaries can be displayed during a live refresh',()=>{
+  const data=fixture();
+  const time=Date.parse(data.updatedAt);
+  assert.deepEqual(recentSummary(data,time+299999),{updatedAt:data.updatedAt,summary:data.summary});
+  assert.equal(recentSummary(data,time+300000),null);
+  assert.equal(recentSummary(data,time-1),null);
+  data.updatedAt='2026-12-31T15:59:59Z';
+  assert.equal(recentSummary(data,Date.parse(data.updatedAt)+1000),null);
 });

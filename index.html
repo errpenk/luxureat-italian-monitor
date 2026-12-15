@@ -7,8 +7,12 @@
 
   <title>LuxurEat · Monitor SEO</title>
 
+  <link rel="preconnect" href="https://luxureat.cn" crossorigin>
+  <link rel="modulepreload" href="app.js?v=20261215-cn">
+  <link rel="modulepreload" href="sync-client.mjs?v=20261215-cn">
+  <link rel="modulepreload" href="geo.js?v=20261215-cn">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="dashboard.css?v=20261212-other-link">
+  <link rel="stylesheet" href="dashboard.css?v=20261215-cn">
 </head>
 
 <body>
@@ -21,7 +25,7 @@
       aria-labelledby="login-title"
     >
       <img
-        class="brand-logo"
+        class="brand-logo" width="256" height="256"
         src="https://luxureat.cn/wp-content/themes/luxureat-wordpress-theme/assets/media/brand/luxureat-logo.png"
         alt="LuxurEat"
       >
@@ -64,7 +68,7 @@
       <header class="topbar">
 
         <img
-          class="brand-logo"
+          class="brand-logo" width="256" height="256"
           src="https://luxureat.cn/wp-content/themes/luxureat-wordpress-theme/assets/media/brand/luxureat-logo.png"
           alt="LuxurEat"
         >
@@ -127,6 +131,7 @@
           <span>Pageviews questo mese</span>
           <strong id="month-pv">—</strong>
           <small id="month-detail">— UV · — IP</small>
+          <small id="month-china" hidden></small>
         </article>
 
       </section>
@@ -239,11 +244,8 @@
   </main>
 
 
-  <!-- PLOTLY -->
-  <script src="https://cdn.plot.ly/plotly-3.3.0.min.js"></script>
-
   <!-- EXISTING DASHBOARD -->
-  <script type="module" src="app.js?v=20261212-other-link"></script>
+  <script type="module" src="app.js?v=20261215-cn"></script>
 
 </body>
 </html>

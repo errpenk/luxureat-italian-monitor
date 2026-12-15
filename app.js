@@ -1,5 +1,5 @@
-import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot } from './sync-client.mjs?v=20261212-other-link';
-import { renderGeo } from './geo.js?v=20261212-other-link';
+import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, chinaShares, recentSummary } from './sync-client.mjs?v=20261215-cn';
+import { renderGeo } from './geo.js?v=20261215-cn';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
 const $ = (id) => document.getElementById(id);
@@ -22,7 +22,7 @@ function renderRanked(id, rows) {
     return item;
   }));
 }
-function render(data) {
+function renderMetrics(data) {
   setMetric('today-pv', data.summary?.todayPv);
   setMetric('yesterday-pv', data.summary?.yesterdayPv);
   setMetric('week-pv', data.summary?.weekPv);
@@ -32,6 +32,27 @@ function render(data) {
   for (const [id, prefix] of [['today-detail','today'],['yesterday-detail','yesterday'],['week-detail','week'],['month-detail','month']]) {
     $(id).textContent = `${data.summary[prefix + 'Uv']} UV · ${data.summary[prefix + 'Ips']} IP`;
   }
+  const china = $('month-china');
+  const shares = chinaShares(data.summary);
+  china.hidden = !shares.length;
+  china.replaceChildren();
+  if (shares.length) {
+    const heading = document.createElement('b');
+    heading.textContent = 'Cina';
+    china.append(heading);
+    shares.forEach(({label, share}, i) => {
+      const metric = document.createElement('span');
+      metric.textContent = `${share} ${label}`;
+      china.append(i === 1 ? document.createElement('br') : ' · ', metric);
+    });
+    china.title = shares.map(({label,value,total}) => `${label}: ${value} su ${total}`).join(' · ');
+  }
+  $('data-updated').textContent = `Aggiornato: ${new Date(data.updatedAt).toLocaleString('it-IT')} · Dati in ora di Pechino (UTC+8)`;
+  $('data-updated').hidden = false;
+}
+
+function render(data) {
+  renderMetrics(data);
   renderRanked('pages', data.pages.slice(0, 5));
   renderLineChart('daily-chart', data.dailySeries, '24 ore');
   renderLineChart('weekly-chart', data.weeklySeries, '7 giorni');
@@ -85,7 +106,9 @@ function showStatus(message, failed = false) {
 }
 let controller;
 let refreshTimer;
-let lastSnapshot;
+const summaryKey = 'luxureat-monitor-summary-v1';
+let lastUpdated = 0;
+let fetching = false;
 let monitorLink = DEFAULT_MONITOR_LINK;
 async function refreshMonitor() {
   let url;
@@ -94,28 +117,41 @@ async function refreshMonitor() {
   controller?.abort();
   const active = new AbortController();
   controller = active;
-  showStatus('Analisi del traffico e dei Paesi in corso…');
+  fetching = true;
+  showStatus('Aggiornamento delle statistiche in corso…');
   let data;
   try {
     const response = await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.any([active.signal,AbortSignal.timeout(90000)])});
-    if (!response.ok) throw new Error(response.status === 401 || response.status === 403
-      ? 'Abilita i report aggregati in WordPress → Strumenti → Monitor SEO · Italiano.'
-      : `WordPress non disponibile (HTTP ${response.status}).`);
+    if (active.signal.aborted) return;
+    if (response.status === 401 || response.status === 403) {
+      try { sessionStorage.removeItem(summaryKey); } catch { /* Storage is optional. */ }
+      if (!lastUpdated) {
+        for (const prefix of ['today','yesterday','week','month']) {
+          setMetric(prefix + '-pv', null);
+          setMetric(prefix + '-detail', '— UV · — IP');
+        }
+        $('month-china').hidden = $('data-updated').hidden = true;
+      }
+      throw new Error('Abilita i report aggregati in WordPress → Strumenti → Monitor SEO · Italiano.');
+    }
+    if (!response.ok) throw new Error(`WordPress non disponibile (HTTP ${response.status}).`);
     data = validateSnapshot(await response.json());
     if (active.signal.aborted) return;
   } catch (error) {
     if (active.signal.aborted) return;
     showStatus(`${error.name === 'TimeoutError' ? 'Tempo di attesa esaurito.' : error.message} I dati eventualmente visibili non sono stati aggiornati. Nuovo tentativo automatico tra 5 minuti.`,true);
     return;
+  } finally {
+    if (controller === active) fetching = false;
   }
-  lastSnapshot = data;
+  lastUpdated = Date.parse(data.updatedAt);
   render(data);
-  $('data-updated').textContent = `Aggiornato: ${new Date(data.updatedAt).toLocaleString('it-IT')} · Dati in ora di Pechino (UTC+8)`;
-  $('data-updated').hidden = false;
+  try { sessionStorage.setItem(summaryKey, JSON.stringify({summary:data.summary, updatedAt:data.updatedAt})); }
+  catch { /* Storage is optional. */ }
+  showStatus('Sincronizzato. Aggiornamento automatico ogni 5 minuti.');
   try {
-    await renderGeo(data.geo,data.geoMeta);
-    showStatus('Sincronizzato. Aggiornamento automatico ogni 5 minuti.');
-  } catch (error) { showStatus(error.message,true); }
+    await renderGeo(data.geo,data.geoMeta,active.signal);
+  } catch (error) { if (!active.signal.aborted) showStatus(error.message,true); }
 }
 function startMonitor() {
   clearInterval(refreshTimer);
@@ -125,6 +161,10 @@ function startMonitor() {
 function openDashboard() {
   $('login').hidden = true;
   $('dashboard').hidden = false;
+  try {
+    const cached = recentSummary(JSON.parse(sessionStorage.getItem(summaryKey)));
+    if (cached) renderMetrics(cached);
+  } catch { /* Ignore unavailable or invalid session data. */ }
   startMonitor();
 }
 $('login-form').addEventListener('submit',async event => {
@@ -153,5 +193,5 @@ try { authenticated = sessionStorage.getItem('luxureat-monitor-auth') === '1'; }
 if (authenticated) openDashboard();
 // Catch up when a sleeping/background tab becomes visible again.
 document.addEventListener('visibilitychange',() => {
-  if (!document.hidden && !$('dashboard').hidden && (!lastSnapshot || Date.now()-Date.parse(lastSnapshot.updatedAt)>300000)) refreshMonitor();
+  if (!document.hidden && !$('dashboard').hidden && !fetching && Date.now()-lastUpdated>300000) refreshMonitor();
 });
