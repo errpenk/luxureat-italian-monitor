@@ -8,11 +8,11 @@
   <title>LuxurEat · Monitor SEO</title>
 
   <link rel="preconnect" href="https://luxureat.cn" crossorigin>
-  <link rel="modulepreload" href="app.js?v=20261215-cards">
-  <link rel="modulepreload" href="sync-client.mjs?v=20261215-cards">
-  <link rel="modulepreload" href="geo.js?v=20261215-cn">
+  <link rel="modulepreload" href="app.js?v=20261215-quota">
+  <link rel="modulepreload" href="sync-client.mjs?v=20261215-quota">
+  <link rel="modulepreload" href="geo.js?v=20261215-quota">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="dashboard.css?v=20261215-cn">
+  <link rel="stylesheet" href="dashboard.css?v=20261215-quota">
 </head>
 
 <body>
@@ -112,26 +112,22 @@
         <article>
           <span>Pageviews oggi</span>
           <strong id="today-pv">—</strong>
-          <small id="today-detail">Cina · —</small>
         </article>
 
         <article>
           <span>Pageviews ieri</span>
           <strong id="yesterday-pv">—</strong>
-          <small id="yesterday-detail">Cina · —</small>
         </article>
 
         <article>
           <span>Pageviews questa settimana</span>
           <strong id="week-pv">—</strong>
-          <small id="week-detail">Cina · —</small>
         </article>
 
         <article>
           <span>Pageviews questo mese</span>
           <strong id="month-pv">—</strong>
-          <small id="month-detail">— UV · — IP</small>
-          <small id="month-china" hidden></small>
+          <small id="month-china" title="Quota visite · Tutti i dati conservati" hidden></small>
         </article>
 
       </section>
@@ -245,7 +241,7 @@
 
 
   <!-- EXISTING DASHBOARD -->
-  <script type="module" src="app.js?v=20261215-cards"></script>
+  <script type="module" src="app.js?v=20261215-quota"></script>
 
 </body>
 </html>

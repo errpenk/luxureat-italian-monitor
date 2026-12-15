@@ -456,15 +456,8 @@
 .geo-other-scroll:focus-visible { outline: 2px solid #555; outline-offset: -2px; }
 .geo-other-table th { position: sticky; top: 0; z-index: 1; padding-top: 16px; background: #fafafa; }
 
-#month-china:not([hidden]) {
-  border-top: 1px solid #e9e5e0;
-  padding-top: 7px;
-  color: #7c301e;
-  line-height: 1.45;
-}
+#month-china { color: #861b24; font-size: 15px; font-weight: 600; }
 #month-china[hidden] { display: none; }
-#month-china b { font-weight: 600; }
-#month-china span { color: inherit; font-size: inherit; white-space: nowrap; }
 #geo-bar { min-height: 430px; }
 #geo-map { min-height: 520px; }
 @media (max-width: 720px) {

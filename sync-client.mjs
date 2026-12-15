@@ -45,6 +45,9 @@ export function validateSnapshot(input) {
   for (const key of ['records','pageviews','uniqueIps']) {
     if (m[key] !== geo.reduce((sum,row) => sum + row[key],0)) throw new Error('Totali geografici incoerenti.');
   }
+  // The card mirrors the retained Quota visite table, independently of monthly PV.
+  summary.retainedVisits = m.records;
+  summary.chinaVisits = geo.find(row => row.iso3 === 'CHN')?.records ?? 0;
   const dailySeries = series(input.dailySeries,24);
   const weeklySeries = series(input.weeklySeries,7);
   if (dailySeries[0].total !== summary.todayPv || dailySeries[1].total !== summary.yesterdayPv || weeklySeries[0].total !== summary.weekPv) throw new Error('Grafici e totali del traffico non corrispondono.');
@@ -54,29 +57,13 @@ export function validateSnapshot(input) {
       excludedIpCount:m.excludedIpCount,databaseBuild: text(m.databaseBuild,20) ? m.databaseBuild : null,provider:'DB-IP Lite'}};
 }
 
-const metrics = [
-  ['visits','Visits','delle visite'],
-  ['uv','Uv','dei visitatori unici'],
-  ['pv','Pv','delle pagine viste'],
-  ['ips','Ips','degli indirizzi unici']
-];
-
 export function validateSummary(input) {
   const summary = {};
   for (const period of ['today','yesterday','week','month']) {
-    const china = period + 'China';
-    if (input?.[china] != null) summary[china] = {};
-    for (const [metric, suffix] of metrics) {
+    for (const suffix of ['Pv','Uv','Ips']) {
       const key = period + suffix;
-      // The previous connector only reported monthly China totals, without visits.
-      if (metric === 'visits' && input?.[key] == null && input?.[china]?.visits == null) continue;
       if (!count(input?.[key])) throw new Error('Totali del traffico non validi.');
       summary[key] = input[key];
-      if (summary[china]) {
-        const value = input[china][metric];
-        if (!count(value) || value > summary[key]) throw new Error('Dati per la Cina non validi.');
-        summary[china][metric] = value;
-      }
     }
   }
   if (input.monthPvEstimated !== false) throw new Error('Il totale mensile deve essere misurato.');
@@ -84,31 +71,12 @@ export function validateSummary(input) {
   return summary;
 }
 
-const percent = new Intl.NumberFormat('it-IT', {style:'percent', minimumFractionDigits:1, maximumFractionDigits:1});
-export function chinaShares(summary) {
-  if (!summary.monthChina) return [];
-  return [['PV','pv','monthPv'], ['UV','uv','monthUv'], ['IP','ips','monthIps']].map(([label,key,total]) => {
-    const value = summary.monthChina[key];
-    return {label, value, total:summary[total], share:summary[total] ? percent.format(value / summary[total]) : '—'};
-  });
-}
-
-export function highestChinaShare(summary, period) {
-  const china = summary[period + 'China'];
-  if (!china) return null;
-  let best = null;
-  for (const [metric, suffix, label] of metrics) {
-    const total = summary[period + suffix];
-    if (!total) continue;
-    const ratio = china[metric] / total;
-    if (!best || ratio > best.ratio) best = {label, ratio, share:percent.format(ratio)};
-  }
-  return best;
-}
-
 export function recentSummary(cached, now = Date.now()) {
   const time = Date.parse(cached?.updatedAt);
   const beijingDay = ms => Math.floor((ms + 8 * 3600000) / 86400000);
   if (!Number.isFinite(time) || time > now || now - time >= 300000 || beijingDay(time) !== beijingDay(now)) return null;
-  return {updatedAt:cached.updatedAt, summary:validateSummary(cached.summary)};
+  const summary = validateSummary(cached.summary);
+  const {chinaVisits, retainedVisits} = cached.summary;
+  if (!count(chinaVisits) || !count(retainedVisits) || chinaVisits > retainedVisits) return null;
+  return {updatedAt:cached.updatedAt, summary:{...summary, chinaVisits, retainedVisits}};
 }

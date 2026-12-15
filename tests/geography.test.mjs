@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {groupGeography} from '../geo.js';
+import {groupGeography,visitPercentage,formatVisitShare} from '../geo.js';
 
 test('Other contains countries below 1%, while exact-1% and Unknown remain separate',()=>{
   const rows=[
@@ -25,4 +25,11 @@ test('Other contains countries below 1%, while exact-1% and Unknown remain separ
 test('zero visits do not produce invalid percentages or an unnecessary Other row',()=>{
   assert.deepEqual(groupGeography([],0),{detailed:[],minor:[],visible:[]});
   assert.equal(groupGeography([{region:'Unknown',records:0,pageviews:0,uniqueIps:0}],0).visible[0].percentage,0);
+});
+
+test('the card and Quota visite display identical rounding',()=>{
+  const {visible}=groupGeography([{region:'China',iso3:'CHN',records:53}],84);
+  const caption=formatVisitShare(visitPercentage(53,84));
+  assert.equal(caption,'63.1%');
+  assert.equal(caption,formatVisitShare(visible[0].percentage));
 });

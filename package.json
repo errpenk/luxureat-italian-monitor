@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs && php tests/report.php",
+    "test": "node --test tests/*.test.mjs && php tests/report.php && php tests/test-browser.php",
     "build:plugin": "node scripts/build-plugin.mjs"
   },
   "devDependencies": {

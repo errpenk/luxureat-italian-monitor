@@ -1,5 +1,5 @@
-import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, chinaShares, highestChinaShare, recentSummary } from './sync-client.mjs?v=20261215-cards';
-import { renderGeo } from './geo.js?v=20261215-cn';
+import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, recentSummary } from './sync-client.mjs?v=20261215-quota';
+import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261215-quota';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
 const $ = (id) => document.getElementById(id);
@@ -29,28 +29,10 @@ function renderMetrics(data) {
   const monthPv = data.summary?.monthPv;
   setMetric('month-pv', monthPv == null ? null : `${data.summary?.monthPvEstimated ? '≈ ' : ''}${Number(monthPv).toLocaleString('it-IT')}`);
   $('month-pv').title = data.summary?.monthPvEstimateNote || '';
-  for (const period of ['today','yesterday','week']) {
-    const best = highestChinaShare(data.summary, period);
-    const detail = $(period + '-detail');
-    detail.textContent = best ? `Cina · ${best.share} ${best.label}` : 'Cina · —';
-    detail.title = best ? 'Quota più alta per la Cina tra visite, visitatori unici, pagine viste e indirizzi distinti.' : '';
-  }
-  $('month-detail').textContent = `${data.summary.monthUv} UV · ${data.summary.monthIps} IP`;
-  const china = $('month-china');
-  const shares = chinaShares(data.summary);
-  china.hidden = !shares.length;
-  china.replaceChildren();
-  if (shares.length) {
-    const heading = document.createElement('b');
-    heading.textContent = 'Cina';
-    china.append(heading);
-    shares.forEach(({label, share}, i) => {
-      const metric = document.createElement('span');
-      metric.textContent = `${share} ${label}`;
-      china.append(i === 1 ? document.createElement('br') : ' · ', metric);
-    });
-    china.title = shares.map(({label,value,total}) => `${label}: ${value} su ${total}`).join(' · ');
-  }
+  const {chinaVisits, retainedVisits} = data.summary;
+  $('month-china').textContent = retainedVisits
+    ? `cina: ${formatVisitShare(visitPercentage(chinaVisits, retainedVisits))}` : 'cina: —';
+  $('month-china').hidden = false;
   $('data-updated').textContent = `Aggiornato: ${new Date(data.updatedAt).toLocaleString('it-IT')} · Dati in ora di Pechino (UTC+8)`;
   $('data-updated').hidden = false;
 }
@@ -110,7 +92,7 @@ function showStatus(message, failed = false) {
 }
 let controller;
 let refreshTimer;
-const summaryKey = 'luxureat-monitor-summary-v2';
+const summaryKey = 'luxureat-monitor-summary-v3';
 let lastUpdated = 0;
 let fetching = false;
 let monitorLink = DEFAULT_MONITOR_LINK;
@@ -132,7 +114,6 @@ async function refreshMonitor() {
       if (!lastUpdated) {
         for (const prefix of ['today','yesterday','week','month']) {
           setMetric(prefix + '-pv', null);
-          setMetric(prefix + '-detail', prefix === 'month' ? '— UV · — IP' : 'Cina · —');
         }
         $('month-china').hidden = $('data-updated').hidden = true;
       }

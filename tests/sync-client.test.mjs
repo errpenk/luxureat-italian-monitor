@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULT_MONITOR_LINK,chinaShares,highestChinaShare,recentSummary,resolveMonitorLink,snapshotUrl,validateSnapshot} from '../sync-client.mjs';
+import {DEFAULT_MONITOR_LINK,recentSummary,resolveMonitorLink,snapshotUrl,validateSnapshot} from '../sync-client.mjs';
 function fixture() {
   const series = size => Array.from({length:3},(_,i)=>({label:['Oggi','Ieri','Prima'][i],labels:Array.from({length:size},(_,i)=>String(i)),values:Array(size).fill(0),total:0}));
   const summary={monthPvEstimated:false};
@@ -37,52 +37,25 @@ test('the accepted payload excludes raw identifiers and untrusted colors',()=>{
   assert.equal('cookie' in safe,false);
   assert.equal(safe.dailySeries[0].color,'#7c301e');
 });
-test('China shares use each corresponding monthly count, with Italian decimal commas',()=>{
+test('card uses retained China visits, never monthly shares, addresses or pageviews',()=>{
   const data = fixture();
-  Object.assign(data.summary,{monthPv:200,monthUv:80,monthIps:40,monthChina:{pv:50,uv:35,ips:20,ip:'private'}});
+  Object.assign(data.summary,{monthPv:200,monthUv:80,monthIps:40,monthChina:{pv:50,uv:35,ips:20,visits:2}});
+  data.geo=[
+    {region:'China',iso3:'CHN',records:6,pageviews:10,newVisitors:1,uniqueIps:2},
+    {region:'Unknown',iso3:null,records:4,pageviews:90,newVisitors:1,uniqueIps:2}
+  ];
+  Object.assign(data.geoMeta,{records:10,pageviews:100,uniqueIps:4});
   const summary=validateSnapshot(data).summary;
-  assert.deepEqual(chinaShares(summary).map(x=>x.share),['25,0%','43,8%','50,0%']);
-  assert.equal('ip' in summary.monthChina,false);
-  data.summary.monthChina.uv=81;
-  assert.throws(()=>validateSnapshot(data));
-});
-test('missing China data and zero denominators never produce a misleading percentage',()=>{
-  const data=fixture();
-  assert.deepEqual(chinaShares(validateSnapshot(data).summary),[]);
-  data.summary.monthChina={pv:0,uv:0,ips:0};
-  assert.deepEqual(chinaShares(validateSnapshot(data).summary).map(x=>x.share),['—','—','—']);
-  data.summary.monthPv=1;
-  assert.equal(chinaShares(validateSnapshot(data).summary)[0].share,'0,0%');
-});
-test('China selects the largest unrounded share independently for each period',()=>{
-  const data = fixture();
-  Object.assign(data.summary,{
-    monthPv:200,monthUv:80,monthIps:40,monthChina:{pv:50,uv:35,ips:20,ip:'private'},
-    todayUv:30,todayIps:28,todayVisits:35,todayChina:{pv:0,uv:15,ips:12,visits:20},
-    weekUv:8,weekIps:4,weekChina:{pv:0,uv:5,ips:2}
-  });
-  const summary=validateSnapshot(data).summary;
-  assert.equal(highestChinaShare(summary,'yesterday'),null);
-  assert.equal(highestChinaShare(summary,'month').share,'50,0%');
-  assert.equal(highestChinaShare(summary,'today').share,'57,1%');
-  assert.equal(highestChinaShare(summary,'today').label,'delle visite');
-  assert.equal(highestChinaShare(summary,'week').label,'dei visitatori unici');
-  assert.equal('ip' in summary.monthChina,false);
-  data.summary.monthChina.uv=81;
-  assert.throws(()=>validateSnapshot(data));
-});
-test('zero denominators are skipped and rounding happens after selection',()=>{
-  const summary = {todayPv:10000,todayUv:5000,todayIps:0,todayVisits:0,
-    todayChina:{pv:5001,uv:2500,ips:0,visits:0}};
-  assert.equal(highestChinaShare(summary,'today').label,'delle pagine viste');
-  assert.equal(highestChinaShare(summary,'today').share,'50,0%');
-  summary.todayPv=summary.todayUv=0;
-  summary.todayChina.pv=summary.todayChina.uv=0;
-  assert.equal(highestChinaShare(summary,'today'),null);
+  assert.equal(summary.chinaVisits,6);
+  assert.equal(summary.retainedVisits,10);
+  assert.equal('monthChina' in summary,false);
+  data.geo[0].iso3='ITA';
+  assert.equal(validateSnapshot(data).summary.chinaVisits,0);
 });
 test('only recent same-day Beijing summaries can be displayed during a live refresh',()=>{
-  const data=fixture();
+  const data=validateSnapshot(fixture());
   const time=Date.parse(data.updatedAt);
+  assert.equal(recentSummary({...data,summary:{...data.summary,chinaVisits:1}},time),null);
   assert.deepEqual(recentSummary(data,time+299999),{updatedAt:data.updatedAt,summary:data.summary});
   assert.equal(recentSummary(data,time+300000),null);
   assert.equal(recentSummary(data,time-1),null);

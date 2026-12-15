@@ -1,5 +1,13 @@
+export function visitPercentage(visits, total) {
+  return total ? visits / total * 100 : 0;
+}
+
+export function formatVisitShare(percentage) {
+  return `${percentage.toFixed(1)}%`;
+}
+
 export function groupGeography(rows, total) {
-  const detailed = rows.map(row => ({...row,percentage:total ? row.records/total*100 : 0})).sort((a,b)=>b.records-a.records);
+  const detailed = rows.map(row => ({...row,percentage:visitPercentage(row.records, total)})).sort((a,b)=>b.records-a.records);
   const minor = detailed.filter(row => row.region !== 'Unknown' && row.percentage < 1);
   const visible = detailed.filter(row => row.region === 'Unknown' || row.percentage >= 1);
   if (minor.length) visible.push({region:'Other',records:minor.reduce((s,r)=>s+r.records,0),
@@ -60,7 +68,7 @@ export async function renderGeo(rows, meta, signal) {
   let otherRow;
   for (const row of visible) {
     const tr = body.insertRow();
-    for (const value of [row.region,`${row.percentage.toFixed(1)}%`,row.uniqueIps,row.pageviews]) tr.insertCell().textContent = value;
+    for (const value of [row.region,formatVisitShare(row.percentage),row.uniqueIps,row.pageviews]) tr.insertCell().textContent = value;
     if (row.region === 'Other') otherRow = tr;
   }
   if (otherRow) {
@@ -123,7 +131,7 @@ export async function renderGeo(rows, meta, signal) {
     dragmode:false, hovermode:'closest',
     xaxis:{title:{text:'Paese'}},yaxis:{title:{text:'Quota visite (%)'},rangemode:'tozero'}};
   await Plotly.react('geo-bar',[{type:'bar',x:visible.map(r=>r.region),y:visible.map(r=>r.percentage),
-    text:visible.map(r=>`${r.percentage.toFixed(1)}%`),textposition:'outside',marker:{color:visible.map(r=>r.percentage),colorscale:'YlOrRd',showscale:false},
+    text:visible.map(r=>formatVisitShare(r.percentage)),textposition:'outside',marker:{color:visible.map(r=>r.percentage),colorscale:'YlOrRd',showscale:false},
     customdata:visible.map(r=>r.pageviews),hovertemplate:'<b>%{x}</b><br>Quota visite: %{y:.1f}%<br>Pageviews: %{customdata}<extra></extra>'}],layout,{
       responsive:true,displaylogo:false,displayModeBar:true,
       scrollZoom:false,doubleClick:false,showAxisDragHandles:false,showAxisRangeEntryBoxes:false,
