@@ -83,6 +83,11 @@ export function validateSummary(input) {
     }
   }
   if (input.monthPvEstimated !== false) throw new Error('Il totale mensile deve essere misurato.');
+  const weekVisits = input.weekVisits;
+  const weekChinaVisits = input.weekChina?.visits ?? input.weekChinaVisits;
+  if (!count(weekVisits) || !count(weekChinaVisits) || weekChinaVisits > weekVisits || weekVisits > summary.weekPv) {
+    throw new Error('Visite settimanali non valide.');
+  }
   const {monthVisits, totalVisits, totalChinaVisits, totalPv, totalFrom} = input;
   const monthChinaVisits = input.monthChina?.visits ?? input.monthChinaVisits;
   if (![monthVisits, monthChinaVisits, totalVisits, totalChinaVisits, totalPv].every(count) ||
@@ -91,7 +96,7 @@ export function validateSummary(input) {
       totalChinaVisits < monthChinaVisits || totalChinaVisits - monthChinaVisits > totalVisits - monthVisits ||
       (totalFrom !== null && !(text(totalFrom, 19) && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(totalFrom))) ||
       (totalPv > 0 && !totalFrom)) throw new Error('Totali cumulativi non validi.');
-  Object.assign(summary, {monthVisits, monthChinaVisits, totalPv, totalFrom, totalVisits, totalChinaVisits});
+  Object.assign(summary, {weekVisits, weekChinaVisits, monthVisits, monthChinaVisits, totalPv, totalFrom, totalVisits, totalChinaVisits});
   summary.monthPvEstimated = false;
   return summary;
 }

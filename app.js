@@ -1,5 +1,5 @@
-import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, recentSummary } from './sync-client.mjs?v=20261216-period';
-import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261216-period';
+import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, recentSummary } from './sync-client.mjs?v=20261216-week';
+import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261216-week';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
 const $ = (id) => document.getElementById(id);
@@ -29,11 +29,14 @@ function renderMetrics(data) {
   const monthPv = data.summary?.monthPv;
   setMetric('month-pv', monthPv == null ? null : `${data.summary?.monthPvEstimated ? '≈ ' : ''}${Number(monthPv).toLocaleString('it-IT')}`);
   $('month-pv').title = data.summary?.monthPvEstimateNote || '';
-  const {totalPv, totalFrom, monthChinaVisits, monthVisits, totalChinaVisits, totalVisits} = data.summary;
+  const {totalPv, totalFrom} = data.summary;
   setMetric('total-pv', totalPv.toLocaleString('it-IT'));
   const from = totalFrom?.slice(0,10).split('-').reverse().join('/');
   $('total-label').textContent = from ? `Pageviews totali dal ${from}` : 'Pageviews totali';
-  for (const [id, china, visits] of [['month-china', monthChinaVisits, monthVisits], ['total-china', totalChinaVisits, totalVisits]]) {
+  for (const period of ['week','month','total']) {
+    const id = period + '-china';
+    const visits = data.summary[period + 'Visits'];
+    const china = data.summary[period + 'ChinaVisits'];
     $(id).textContent = visits ? `cina: ${formatVisitShare(visitPercentage(china, visits))}` : 'cina: —';
     $(id).hidden = false;
   }
@@ -96,7 +99,7 @@ function showStatus(message, failed = false) {
 }
 let controller;
 let refreshTimer;
-const summaryKey = 'luxureat-monitor-summary-v4';
+const summaryKey = 'luxureat-monitor-summary-v5';
 let lastUpdated = 0;
 let fetching = false;
 let monitorLink = DEFAULT_MONITOR_LINK;
@@ -150,7 +153,7 @@ async function refreshMonitor() {
         for (const prefix of ['today','yesterday','week','month','total']) {
           setMetric(prefix + '-pv', null);
         }
-        $('month-china').hidden = $('total-china').hidden = $('data-updated').hidden = true;
+        $('week-china').hidden = $('month-china').hidden = $('total-china').hidden = $('data-updated').hidden = true;
       }
       throw new Error('Abilita i report aggregati in WordPress → Strumenti → Monitor SEO · Italiano.');
     }
