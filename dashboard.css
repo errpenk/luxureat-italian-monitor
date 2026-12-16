@@ -456,8 +456,8 @@
 .geo-other-scroll:focus-visible { outline: 2px solid #555; outline-offset: -2px; }
 .geo-other-table th { position: sticky; top: 0; z-index: 1; padding-top: 16px; background: #fafafa; }
 
-#month-china { color: #861b24; font-size: 15px; font-weight: 600; }
-#month-china[hidden] { display: none; }
+.metrics article small { color: #861b24; font-size: 15px; font-weight: 600; }
+.metrics article small[hidden] { display: none; }
 #geo-bar { min-height: 430px; }
 #geo-map { min-height: 520px; }
 @media (max-width: 720px) {
@@ -468,4 +468,14 @@
   .metrics small { line-height: 1.45; }
   .grid { grid-template-columns: minmax(0, 1fr); }
   .ranked li { overflow-wrap: anywhere; }
+}
+
+@media (min-width: 721px) {
+  .metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .metrics article { padding: 22px clamp(10px, 1.4vw, 18px); }
+  .metrics article > span { display: block; min-height: 2.4em; line-height: 1.2; text-wrap: balance; }
+}
+@media (max-width: 720px) {
+  .metrics article:last-child { grid-column: 1 / -1; }
+  .metrics article:last-child > span { min-height: 0; }
 }

@@ -52,16 +52,18 @@ function nearCharts(signal) {
 }
 
 export async function renderGeo(rows, meta, signal) {
-  const {detailed, minor, visible} = groupGeography(rows, meta.records);
+  const names = {CHN:'Cina', HKG:'Hong Kong (Cina)', MAC:'Macao (Cina)'};
+  const regions = rows.map(row => ({...row, region: names[row.iso3] ?? row.region}));
+  const {detailed, minor, visible} = groupGeography(regions, meta.records);
   const otherWasOpen = document.getElementById('geo-other-toggle')?.getAttribute('aria-expanded') === 'true';
   document.getElementById('geo-period').textContent = meta.from
-    ? `Tutti i dati conservati: ${meta.from.slice(0,10)} – ${meta.to.slice(0,10)} · ${meta.records} visite · ${meta.uniqueIps} IP · ${meta.pageviews} PV`
+    ? `Mese in corso · ${meta.from.slice(0,10)} – ${meta.to.slice(0,10)} · ${meta.records} visite · ${meta.uniqueIps} IP · ${meta.pageviews} PV`
     : 'Nessuna visita registrata nel periodo disponibile.';
-  document.getElementById('geo-attribution').textContent = `Geolocalizzazione per Paese · Database ${meta.databaseBuild || 'DB-IP Lite'}`;
+  document.getElementById('geo-attribution').textContent = `Geolocalizzazione per Paese o regione · Database ${meta.databaseBuild || 'DB-IP Lite'}`;
   const table = document.createElement('table');
   table.className = 'geo-table';
   const head = table.createTHead().insertRow();
-  for (const label of ['Paese','Quota visite','IP unici','Pageviews']) {
+  for (const label of ['Paese o regione','Quota visite','IP unici','Pageviews']) {
     const th = document.createElement('th'); th.textContent = label; head.append(th);
   }
   const body = table.createTBody();
@@ -91,7 +93,7 @@ export async function renderGeo(rows, meta, signal) {
     detailTable.className = 'geo-table geo-other-table';
     detailTable.setAttribute('aria-label', 'Paesi e regioni in Other');
     const detailHead = detailTable.createTHead().insertRow();
-    for (const label of ['Paese', 'IP unici', 'Pageviews']) {
+    for (const label of ['Paese o regione', 'IP unici', 'Pageviews']) {
       const th = document.createElement('th');
       th.scope = 'col';
       th.textContent = label;
@@ -129,7 +131,7 @@ export async function renderGeo(rows, meta, signal) {
   if (!window.Plotly) throw new Error('Impossibile caricare i grafici geografici. I totali e la tabella sono aggiornati.');
   const layout = {margin:{t:45,b:80,l:50,r:20},height:430,paper_bgcolor:'#fff',plot_bgcolor:'#fff',font:{family:'Times New Roman'},
     dragmode:false, hovermode:'closest',
-    xaxis:{title:{text:'Paese'}},yaxis:{title:{text:'Quota visite (%)'},rangemode:'tozero'}};
+    xaxis:{title:{text:'Paese o regione'}},yaxis:{title:{text:'Quota visite (%)'},rangemode:'tozero'}};
   await Plotly.react('geo-bar',[{type:'bar',x:visible.map(r=>r.region),y:visible.map(r=>r.percentage),
     text:visible.map(r=>formatVisitShare(r.percentage)),textposition:'outside',marker:{color:visible.map(r=>r.percentage),colorscale:'YlOrRd',showscale:false},
     customdata:visible.map(r=>r.pageviews),hovertemplate:'<b>%{x}</b><br>Quota visite: %{y:.1f}%<br>Pageviews: %{customdata}<extra></extra>'}],layout,{

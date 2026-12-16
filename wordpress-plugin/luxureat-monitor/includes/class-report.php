@@ -91,7 +91,48 @@ final class Report {
         return $counts;
     }
 
-    public function snapshot(?DateTimeImmutable $now = null): array {
+    private function addLocation(array &$rows, array &$seen, array $row, array $location): void {
+        $code = $location['iso3'] ?? 'Unknown';
+        $rows[$code] ??= ['region' => $location['region'] ?? 'Unknown', 'iso3' => $location['iso3'] ?? null,
+            'records' => 0, 'pageviews' => 0, 'newVisitors' => 0, 'uniqueIps' => 0];
+        foreach (['records', 'pageviews', 'newVisitors'] as $field) $rows[$code][$field] += (int)$row[$field];
+        if (filter_var($row['ip'], FILTER_VALIDATE_IP)) {
+            $canonical = inet_ntop(inet_pton($row['ip']));
+            if (!isset($seen[$code][$canonical])) {
+                $rows[$code]['uniqueIps']++;
+                $seen[$code][$canonical] = true;
+            }
+        }
+    }
+
+    // Only closed periods are added. Persist no IPs, URLs, or visitor identifiers.
+    public function closeMonths(DateTimeImmutable $now, array $archive): array {
+        $end = $now->setTimezone($this->display)->modify('first day of this month')->setTime(0, 0);
+        $start = isset($archive['until']) ? new DateTimeImmutable($archive['until'], $this->display) : null;
+        if ($start && $start >= $end) return $archive;
+        $archive += ['pv' => 0, 'visits' => 0, 'chinaVisits' => 0, 'from' => null];
+        [$where, $args] = $this->where($start, $end);
+        $rows = $this->query("SELECT ip, COUNT(*) AS pageviews, MIN(time) AS firstTime,
+            SUM(CASE WHEN status=1 THEN 1 ELSE 0 END) AS records
+            FROM {$this->table}{$where} GROUP BY ip", $args);
+        $first = null;
+        foreach ($rows as $row) {
+            $archive['pv'] += (int)$row['pageviews'];
+            $archive['visits'] += (int)$row['records'];
+            $location = ($this->locate)((string)$row['ip']);
+            if (($location['iso3'] ?? '') === 'CHN') {
+                $archive['chinaVisits'] += (int)$row['records'];
+            }
+            if ($first === null || $row['firstTime'] < $first) $first = $row['firstTime'];
+        }
+        if ($first && !$archive['from']) {
+            $archive['from'] = (new DateTimeImmutable($first, $this->storage))->setTimezone($this->display)->format('Y-m-d H:i:s');
+        }
+        $archive['until'] = $end->format('Y-m-d');
+        return $archive;
+    }
+
+    public function snapshot(?DateTimeImmutable $now = null, array &$archive = []): array {
         $now = ($now ?? new DateTimeImmutable('now', $this->display))->setTimezone($this->display);
         $today = $now->setTime(0, 0);
         $week = $today->modify('monday this week');
@@ -144,54 +185,59 @@ final class Report {
             if (count($pages) === 10) break;
         }
 
-        // Aggregate by IP inside WordPress. No raw address or visitor identifier leaves this class.
+        // A separate group for this Beijing month prevents cross-month IPs
+        // from contributing older visits to the monthly table.
+        $monthStart = $month->setTimezone($this->storage)->format('Y-m-d H:i:s');
         [$where, $args] = $this->where(null, $today->modify('+1 day'));
-        $grouped = $this->query("SELECT ip, COUNT(*) AS pageviews,
-            SUM(CASE WHEN status=1 THEN 1 ELSE 0 END) AS records,
+        $grouped = $this->query("SELECT ip, CASE WHEN time >= %s THEN 1 ELSE 0 END AS currentMonth,
+            COUNT(*) AS pageviews, SUM(CASE WHEN status=1 THEN 1 ELSE 0 END) AS records,
             SUM(CASE WHEN status=1 AND is_new=0 THEN 1 ELSE 0 END) AS newVisitors,
             MIN(time) AS firstTime, MAX(time) AS lastTime
-            FROM {$this->table}{$where} GROUP BY ip", $args);
-        $geo = [];
+            FROM {$this->table}{$where} GROUP BY ip, currentMonth", array_merge([$monthStart], $args));
+        $geo = $monthly = $locations = $uniqueIps = $monthIps = [];
         $chinaIps = $starts = [];
         foreach ($periods as $name => [$start]) {
             $starts[$name] = $start->setTimezone($this->storage)->format('Y-m-d H:i:s');
             $chinaIps[$name] = [];
         }
-        $uniqueIps = [];
         $first = null;
         $last = null;
         foreach ($grouped as $row) {
-            $location = ($this->locate)((string)$row['ip']);
+            $ip = (string)$row['ip'];
+            $location = $locations[$ip] ??= (($this->locate)($ip) ?? []);
             $code = $location['iso3'] ?? 'Unknown';
             if ($code === 'CHN') {
                 foreach ($starts as $name => $start) {
-                    if ($row['lastTime'] >= $start) $chinaIps[$name][] = $row['ip'];
+                    if ($row['lastTime'] >= $start) $chinaIps[$name][$ip] = $ip;
                 }
             }
-            if (!isset($geo[$code])) {
-                $geo[$code] = ['region' => $location['region'] ?? 'Unknown', 'iso3' => $location['iso3'] ?? null,
-                    'records' => 0, 'pageviews' => 0, 'newVisitors' => 0, 'uniqueIps' => 0];
-            }
-            foreach (['records', 'pageviews', 'newVisitors'] as $field) $geo[$code][$field] += (int)$row[$field];
-            // Empty and malformed values are records with unknown geography, never independent IPs.
-            if (filter_var($row['ip'], FILTER_VALIDATE_IP)) {
-                $canonical = inet_ntop(inet_pton($row['ip']));
-                if (!isset($uniqueIps[$code][$canonical])) {
-                    $geo[$code]['uniqueIps']++;
-                    $uniqueIps[$code][$canonical] = true;
-                }
-            }
+            $this->addLocation($geo, $uniqueIps, $row, $location);
+            if ($row['currentMonth']) $this->addLocation($monthly, $monthIps, $row, $location);
             if ($first === null || $row['firstTime'] < $first) $first = $row['firstTime'];
             if ($last === null || $row['lastTime'] > $last) $last = $row['lastTime'];
         }
         // Reuse IP lookups, but deduplicate visitors separately within each period.
         foreach ($periods as $name => [$start, $end]) {
-            $summary[$name . 'China'] = $this->totals($start, $end, $chinaIps[$name]);
+            $summary[$name . 'China'] = $this->totals($start, $end, array_values($chinaIps[$name]));
         }
         $geo = array_values($geo);
         usort($geo, static fn($a, $b) => $b['records'] <=> $a['records']);
         $format = fn($value) => $value ? (new DateTimeImmutable($value, $this->storage))->setTimezone($this->display)->format('Y-m-d H:i:s') : null;
+        // Reapply the current IP filter to history as long as all of it is still available.
+        if (!empty($archive['refresh'])) {
+            unset($archive['refresh']);
+            $earliest = $this->query("SELECT MIN(time) AS oldest FROM {$this->table}")[0]['oldest'] ?? null;
+            if ($earliest && (!isset($archive['from']) || $format($earliest) <= $archive['from'])) {
+                $archive = [];
+            }
+        }
+        $archive = $this->closeMonths($now, $archive);
+        $summary['totalPv'] = ($archive['pv'] ?? 0) + $summary['monthPv'];
+        $summary['totalVisits'] = ($archive['visits'] ?? 0) + $summary['monthVisits'];
+        $summary['totalChinaVisits'] = ($archive['chinaVisits'] ?? 0) + $summary['monthChina']['visits'];
+        $summary['totalFrom'] = $archive['from'] ?? $format($first);
         return [
+            'monthlyGeo' => array_values($monthly),
             'schemaVersion' => 1, 'updatedAt' => $now->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
             'timezone' => 'Asia/Shanghai', 'summary' => $summary, 'pages' => $pages,
             'dailySeries' => $series($today, 24, '+1 hour', $hourCounts, 'Y-m-d H', array_map(static fn($v) => sprintf('%02d', $v), range(0,23)), ['Oggi','Ieri','L’altro ieri']),

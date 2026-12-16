@@ -8,11 +8,11 @@
   <title>LuxurEat · Monitor SEO</title>
 
   <link rel="preconnect" href="https://luxureat.cn" crossorigin>
-  <link rel="modulepreload" href="app.js?v=20261215-quota">
-  <link rel="modulepreload" href="sync-client.mjs?v=20261215-quota">
-  <link rel="modulepreload" href="geo.js?v=20261215-quota">
+  <link rel="modulepreload" href="app.js?v=20261216-total">
+  <link rel="modulepreload" href="sync-client.mjs?v=20261216-total">
+  <link rel="modulepreload" href="geo.js?v=20261216-total">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="dashboard.css?v=20261215-quota">
+  <link rel="stylesheet" href="dashboard.css?v=20261216-total">
 </head>
 
 <body>
@@ -127,7 +127,13 @@
         <article>
           <span>Pageviews questo mese</span>
           <strong id="month-pv">—</strong>
-          <small id="month-china" title="Quota visite · Tutti i dati conservati" hidden></small>
+          <small id="month-china" title="Quota visite · Questo mese" hidden></small>
+        </article>
+
+        <article>
+          <span id="total-label">Pageviews totali</span>
+          <strong id="total-pv">—</strong>
+          <small id="total-china" title="Quota visite · Intero periodo" hidden></small>
         </article>
 
       </section>
@@ -177,11 +183,11 @@
       <!-- GEOGRAPHIC ANALYSIS -->
       <section
         class="geo-section"
-        aria-label="Analisi geografica del traffico"
+        aria-label="Analisi geografica del traffico · Questo mese"
       >
 
         <div class="geo-heading">
-          <h2>Analisi geografica del traffico</h2>
+          <h2>Analisi geografica del traffico · Questo mese</h2>
           <p id="geo-period" class="data-note">In attesa della connessione WordPress.</p>
           
         </div>
@@ -191,7 +197,7 @@
         <article class="panel geo-panel">
 
           <div class="panel-head">
-            <h2>Traffico per Paese</h2>
+            <h2>Traffico per Paese o regione</h2>
             <span>Quota visite</span>
           </div>
 
@@ -210,7 +216,7 @@
 
           <div
             id="geo-bar"
-            aria-label="Percentuale delle visite per Paese"
+            aria-label="Percentuale delle visite per Paese o regione"
           ></div>
 
         </article>
@@ -241,7 +247,7 @@
 
 
   <!-- EXISTING DASHBOARD -->
-  <script type="module" src="app.js?v=20261215-quota"></script>
+  <script type="module" src="app.js?v=20261216-total"></script>
 
 </body>
 </html>

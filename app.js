@@ -1,5 +1,5 @@
-import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, recentSummary } from './sync-client.mjs?v=20261215-quota';
-import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261215-quota';
+import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, recentSummary } from './sync-client.mjs?v=20261216-total';
+import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261216-total';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
 const $ = (id) => document.getElementById(id);
@@ -29,10 +29,14 @@ function renderMetrics(data) {
   const monthPv = data.summary?.monthPv;
   setMetric('month-pv', monthPv == null ? null : `${data.summary?.monthPvEstimated ? '≈ ' : ''}${Number(monthPv).toLocaleString('it-IT')}`);
   $('month-pv').title = data.summary?.monthPvEstimateNote || '';
-  const {chinaVisits, retainedVisits} = data.summary;
-  $('month-china').textContent = retainedVisits
-    ? `cina: ${formatVisitShare(visitPercentage(chinaVisits, retainedVisits))}` : 'cina: —';
-  $('month-china').hidden = false;
+  const {totalPv, totalFrom, monthChinaVisits, monthVisits, totalChinaVisits, totalVisits} = data.summary;
+  setMetric('total-pv', totalPv.toLocaleString('it-IT'));
+  const from = totalFrom?.slice(0,10).split('-').reverse().join('/');
+  $('total-label').textContent = from ? `Pageviews totali dal ${from}` : 'Pageviews totali';
+  for (const [id, china, visits] of [['month-china', monthChinaVisits, monthVisits], ['total-china', totalChinaVisits, totalVisits]]) {
+    $(id).textContent = visits ? `cina: ${formatVisitShare(visitPercentage(china, visits))}` : 'cina: —';
+    $(id).hidden = false;
+  }
   $('data-updated').textContent = `Aggiornato: ${new Date(data.updatedAt).toLocaleString('it-IT')} · Dati in ora di Pechino (UTC+8)`;
   $('data-updated').hidden = false;
 }
@@ -92,7 +96,7 @@ function showStatus(message, failed = false) {
 }
 let controller;
 let refreshTimer;
-const summaryKey = 'luxureat-monitor-summary-v3';
+const summaryKey = 'luxureat-monitor-summary-v4';
 let lastUpdated = 0;
 let fetching = false;
 let monitorLink = DEFAULT_MONITOR_LINK;
@@ -112,10 +116,10 @@ async function refreshMonitor() {
     if (response.status === 401 || response.status === 403) {
       try { sessionStorage.removeItem(summaryKey); } catch { /* Storage is optional. */ }
       if (!lastUpdated) {
-        for (const prefix of ['today','yesterday','week','month']) {
+        for (const prefix of ['today','yesterday','week','month','total']) {
           setMetric(prefix + '-pv', null);
         }
-        $('month-china').hidden = $('data-updated').hidden = true;
+        $('month-china').hidden = $('total-china').hidden = $('data-updated').hidden = true;
       }
       throw new Error('Abilita i report aggregati in WordPress → Strumenti → Monitor SEO · Italiano.');
     }

@@ -8,6 +8,6 @@ document.getElementById('monitor-check').addEventListener('click',async () => {
     const body = await response.json();
     if (!response.ok || !body.success) throw new Error(body.data?.message || 'Statistiche non disponibili');
     const data = body.data;
-    result.textContent = `Aggiornato: ${data.updatedAt}\nPV oggi: ${data.summary.todayPv}\nPV ieri: ${data.summary.yesterdayPv}\nPV settimana: ${data.summary.weekPv}\nPV mese: ${data.summary.monthPv}\nVisite conservate: ${data.geoMeta.records}\nIP unici: ${data.geoMeta.uniqueIps}\nPV conservati: ${data.geoMeta.pageviews}\nPaesi e regioni: ${data.geo.length}\nDatabase: ${data.geoMeta.databaseBuild}\nIP interni esclusi: ${data.geoMeta.excludedIpCount}`;
+    result.textContent = `Aggiornato: ${data.updatedAt}\nPV oggi: ${data.summary.todayPv}\nPV ieri: ${data.summary.yesterdayPv}\nPV settimana: ${data.summary.weekPv}\nPV mese: ${data.summary.monthPv}\nPV totali: ${data.summary.totalPv}\nVisite conservate: ${data.geoMeta.records}\nIP unici: ${data.geoMeta.uniqueIps}\nPV conservati: ${data.geoMeta.pageviews}\nPaesi e regioni: ${data.geo.length}\nDatabase: ${data.geoMeta.databaseBuild}\nIP interni esclusi: ${data.geoMeta.excludedIpCount}`;
   } catch (error) { result.textContent = error.message; }
 });

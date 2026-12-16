@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {DEFAULT_MONITOR_LINK,recentSummary,resolveMonitorLink,snapshotUrl,validateSnapshot} from '../sync-client.mjs';
 function fixture() {
   const series = size => Array.from({length:3},(_,i)=>({label:['Oggi','Ieri','Prima'][i],labels:Array.from({length:size},(_,i)=>String(i)),values:Array(size).fill(0),total:0}));
-  const summary={monthPvEstimated:false};
+  const summary={monthPvEstimated:false,monthVisits:0,monthChina:{visits:0},totalPv:0,totalVisits:0,totalChinaVisits:0,totalFrom:null};
   for (const period of ['today','yesterday','week','month']) for (const metric of ['Pv','Uv','Ips']) summary[period+metric]=0;
-  return {schemaVersion:1,timezone:'Asia/Shanghai',updatedAt:'2026-12-12T10:00:00Z',summary,pages:[],geo:[],
+  return {schemaVersion:1,timezone:'Asia/Shanghai',updatedAt:'2026-12-12T10:00:00Z',summary,pages:[],monthlyGeo:[],geo:[],
     dailySeries:series(24),weeklySeries:series(7),geoMeta:{from:null,to:null,scope:'retained',records:0,pageviews:0,uniqueIps:0,excludedIpCount:0,databaseBuild:'2026-12-01'}};
 }
 test('only the exact WordPress monitor origin and page can be connected',()=>{
@@ -23,39 +23,49 @@ test('new browsers and obsolete stored links use the configured live WordPress s
 test('partial, inconsistent, and estimated data are rejected',()=>{
   let data=fixture(); data.summary.todayPv=-1; assert.throws(()=>validateSnapshot(data));
   data=fixture(); data.dailySeries[0].values.pop(); assert.throws(()=>validateSnapshot(data));
-  data=fixture(); data.geoMeta.pageviews=5; assert.throws(()=>validateSnapshot(data));
+  data=fixture(); data.summary.monthPv=5; assert.throws(()=>validateSnapshot(data));
   data=fixture(); data.weeklySeries[0].total=12; assert.throws(()=>validateSnapshot(data));
   data=fixture(); data.summary.monthPvEstimated=true; assert.throws(()=>validateSnapshot(data));
   data=fixture(); data.summary.todayPv=5; assert.throws(()=>validateSnapshot(data));
 });
 test('the accepted payload excludes raw identifiers and untrusted colors',()=>{
   const data=fixture(); data.ip='192.0.2.10'; data.cookie='private'; data.dailySeries[0].color='red; background:url(evil)';
-  data.geo=[{region:'Unknown',iso3:null,records:2,pageviews:3,newVisitors:1,uniqueIps:1,ip:'192.0.2.10'}];
+  Object.assign(data.summary,{monthPv:3,monthVisits:2,totalPv:3,totalVisits:2,totalFrom:'2026-12-01 01:00:00'});
+  data.monthlyGeo=[{region:'Unknown',iso3:null,records:2,pageviews:3,newVisitors:1,uniqueIps:1,ip:'192.0.2.10'}];
   Object.assign(data.geoMeta,{records:2,pageviews:3,uniqueIps:1});
   const safe=validateSnapshot(data);
   assert.equal(JSON.stringify(safe).includes('192.0.2.10'),false);
   assert.equal('cookie' in safe,false);
   assert.equal(safe.dailySeries[0].color,'#7c301e');
 });
-test('card uses retained China visits, never monthly shares, addresses or pageviews',()=>{
+test('monthly geography, retained records and cumulative totals have distinct scopes',()=>{
   const data = fixture();
-  Object.assign(data.summary,{monthPv:200,monthUv:80,monthIps:40,monthChina:{pv:50,uv:35,ips:20,visits:2}});
-  data.geo=[
+  Object.assign(data.summary,{monthPv:100,monthVisits:10,monthChina:{visits:6},totalPv:210,
+    totalVisits:30,totalChinaVisits:12,totalFrom:'2026-11-16 23:42:18'});
+  data.monthlyGeo=[
     {region:'China',iso3:'CHN',records:6,pageviews:10,newVisitors:1,uniqueIps:2},
     {region:'Unknown',iso3:null,records:4,pageviews:90,newVisitors:1,uniqueIps:2}
   ];
-  Object.assign(data.geoMeta,{records:10,pageviews:100,uniqueIps:4});
-  const summary=validateSnapshot(data).summary;
-  assert.equal(summary.chinaVisits,6);
-  assert.equal(summary.retainedVisits,10);
-  assert.equal('monthChina' in summary,false);
-  data.geo[0].iso3='ITA';
-  assert.equal(validateSnapshot(data).summary.chinaVisits,0);
+  data.updatedAt='2026-11-30T16:30:00Z';
+  const {summary,geoMeta,geo}=validateSnapshot(data);
+  assert.equal(geoMeta.from,'2026-12-01');
+  assert.equal(geoMeta.to,'2026-12-01');
+  assert.equal(summary.monthChinaVisits,geo[0].records);
+  assert.equal(summary.monthVisits,geoMeta.records);
+  assert.equal(summary.totalPv,210);
+  assert.equal(summary.totalVisits,30);
+  assert.equal(summary.totalChinaVisits,12);
+  assert.deepEqual(recentSummary({summary,updatedAt:data.updatedAt},Date.parse(data.updatedAt)).summary,summary);
+  data.monthlyGeo[0].iso3='ITA';
+  assert.throws(()=>validateSnapshot(data));
+  data.monthlyGeo[0].iso3='CHN';
+  data.summary.totalPv=99;
+  assert.throws(()=>validateSnapshot(data));
 });
 test('only recent same-day Beijing summaries can be displayed during a live refresh',()=>{
   const data=validateSnapshot(fixture());
   const time=Date.parse(data.updatedAt);
-  assert.equal(recentSummary({...data,summary:{...data.summary,chinaVisits:1}},time),null);
+  assert.equal(recentSummary({...data,summary:{...data.summary,totalChinaVisits:1}},time),null);
   assert.deepEqual(recentSummary(data,time+299999),{updatedAt:data.updatedAt,summary:data.summary});
   assert.equal(recentSummary(data,time+300000),null);
   assert.equal(recentSummary(data,time-1),null);

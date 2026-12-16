@@ -2,7 +2,7 @@
 /**
  * Plugin Name: LuxurEat Italian Monitor Connector
  * Description: Collega il monitor italiano alle statistiche SEO合集, con geolocalizzazione locale e accesso amministratore.
- * Version: 1.3.0
+ * Version: 1.4.0
  * Requires PHP: 8.0
  */
 if (!defined('ABSPATH')) exit;
@@ -44,7 +44,7 @@ function luxureat_monitor_page() {
     echo '</form><p>Geolocalizzazione per Paese: <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP Lite</a> (CC BY 4.0). La posizione IP è una stima e non identifica la posizione fisica del visitatore.</p></div>';
     luxureat_test_browser_form();
     echo '<div class="wrap"><h2>Stato della connessione</h2><button class="button" id="monitor-check">Verifica statistiche</button><pre id="monitor-check-result" role="status" style="white-space:pre-wrap"></pre></div>';
-    wp_enqueue_script('luxureat-monitor-check', plugins_url('assets/check.js', __FILE__), [], '1.3.0', true);
+    wp_enqueue_script('luxureat-monitor-check', plugins_url('assets/check.js', __FILE__), [], '1.4.0', true);
     wp_add_inline_script('luxureat-monitor-check', 'window.LuxureatMonitorCheck=' . wp_json_encode(['url' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('luxureat_monitor_snapshot')]) . ';', 'before');
 }
 
@@ -64,7 +64,11 @@ add_action('admin_post_luxureat_monitor_settings', static function () {
         $ip = inet_ntop(inet_pton($ip));
     }
     unset($ip);
-    update_option('luxureat_monitor_excluded_ips', array_values(array_unique($ips)), false);
+    if (update_option('luxureat_monitor_excluded_ips', array_values(array_unique($ips)), false)) {
+        $archive = get_option('luxureat_monitor_closed_months', []);
+        $archive['refresh'] = true;
+        update_option('luxureat_monitor_closed_months', $archive, false);
+    }
     update_option('luxureat_monitor_public_reporting', isset($_POST['public_reporting']) && $_POST['public_reporting'] === '1', false);
     delete_transient('luxureat_monitor_snapshot');
     wp_safe_redirect(admin_url('tools.php?page=luxureat-monitor&saved=1'));
@@ -79,7 +83,7 @@ function luxureat_monitor_db_path() {
 
 function luxureat_monitor_snapshot() {
     $cached = get_transient('luxureat_monitor_snapshot');
-    if (isset($cached['summary']['todayChina']['visits'], $cached['updatedAt']) &&
+    if (isset($cached['monthlyGeo'], $cached['summary']['totalPv'], $cached['updatedAt']) &&
         gmdate('Y-m-d', strtotime($cached['updatedAt']) + 8 * HOUR_IN_SECONDS) === gmdate('Y-m-d', time() + 8 * HOUR_IN_SECONDS)) return $cached;
     $reader = null;
     try {
@@ -105,10 +109,13 @@ function luxureat_monitor_snapshot() {
                 return $post && empty($post->post_password) && is_post_publicly_viewable($post);
             };
             $report = new \LuxureatMonitor\Report($wpdb, wp_timezone(), get_option('luxureat_monitor_excluded_ips', []), $locate, $page_allowed);
-            $snapshot = $report->snapshot();
+            $previous = get_option('luxureat_monitor_closed_months', []);
+            $archive = $previous;
+            $snapshot = $report->snapshot(null, $archive);
         } finally {
             $wpdb->query('ROLLBACK');
         }
+        if ($archive !== $previous) update_option('luxureat_monitor_closed_months', $archive, false);
         $snapshot['geoMeta']['databaseBuild'] = gmdate('Y-m-d', $reader->metadata()->buildEpoch);
         $snapshot['geoMeta']['provider'] = 'DB-IP Lite';
         $reader->close();
@@ -155,6 +162,7 @@ register_activation_hook(__FILE__, static function () {
 });
 register_deactivation_hook(__FILE__, static function () {
     wp_clear_scheduled_hook('luxureat_monitor_update_database');
+    wp_clear_scheduled_hook('luxureat_monitor_close_month');
     delete_transient('luxureat_monitor_snapshot');
 });
 add_action('luxureat_monitor_update_database', static function () {
@@ -202,4 +210,17 @@ add_action('luxureat_monitor_update_database', static function () {
         if (is_string($output) && is_file($output)) unlink($output);
         delete_transient('luxureat_monitor_database_lock');
     }
+});
+
+// Keep the cumulative counter going even when nobody opens the dashboard.
+add_action('init', static function () {
+    if (get_option('luxureat_monitor_public_reporting') && !wp_next_scheduled('luxureat_monitor_close_month')) {
+        wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'luxureat_monitor_close_month');
+    }
+});
+add_action('luxureat_monitor_close_month', static function () {
+    $archive = get_option('luxureat_monitor_closed_months', []);
+    if (!get_option('luxureat_monitor_public_reporting') || ($archive['until'] ?? '') === gmdate('Y-m-01', time() + 8 * HOUR_IN_SECONDS)) return;
+    try { luxureat_monitor_snapshot(); }
+    catch (\Throwable $error) { /* Logged by snapshot. Retry on the next request or daily run. */ }
 });

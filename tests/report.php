@@ -18,8 +18,8 @@ final class FakeDatabase {
             ['label'=>'https://example.test/a?token=secret','value'=>2],
             ['label'=>'https://example.test/a?different=1','value'=>4]];
         return [
-            ['ip'=>'8.8.8.8','records'=>2,'pageviews'=>5,'newVisitors'=>1,'firstTime'=>'2026-12-01 03:00:00','lastTime'=>'2026-12-12 03:00:00'],
-            ['ip'=>'','records'=>1,'pageviews'=>1,'newVisitors'=>1,'firstTime'=>'2026-12-02 03:00:00','lastTime'=>'2026-12-02 03:00:00'],
+            ['currentMonth'=>1,'ip'=>'8.8.8.8','records'=>2,'pageviews'=>5,'newVisitors'=>1,'firstTime'=>'2026-12-01 03:00:00','lastTime'=>'2026-12-12 03:00:00'],
+            ['currentMonth'=>1,'ip'=>'','records'=>1,'pageviews'=>1,'newVisitors'=>1,'firstTime'=>'2026-12-02 03:00:00','lastTime'=>'2026-12-02 03:00:00'],
         ];
     }
 }
@@ -87,4 +87,21 @@ check($data['summary']['yesterdayChina'] === ['pv'=>2,'uv'=>1,'ips'=>2,'visits'=
 check($data['summary']['weekChina'] === ['pv'=>5,'uv'=>3,'ips'=>2,'visits'=>4], 'week can start before this month');
 check($data['summary']['weekVisits']===6 && $data['summary']['monthVisits']===5, 'visit denominators exclude internal IPs');
 check($data['dailySeries'][0]['total']===4 && $data['weeklySeries'][0]['total']===7, 'charts exclude the same traffic as cards');
+$archive=[];
+$dec = new DateTimeImmutable('2026-12-02T18:00:00+08:00');
+$data=$report->snapshot($dec,$archive);
+check($data['summary']['totalPv']===7 && $data['summary']['totalVisits']===6 && $data['summary']['totalChinaVisits']===4, 'cumulative counts exclude tests and count visits separately');
+check($data['summary']['totalFrom']==='2026-11-30 23:59:59', 'first available record in Beijing time');
+check(array_sum(array_column($data['monthlyGeo'],'pageviews'))===6 && array_sum(array_column($data['monthlyGeo'],'records'))===5,'geography only includes current month');
+$china = array_values(array_filter($data['monthlyGeo'], static fn($r) => $r['iso3']==='CHN'))[0];
+check($china['uniqueIps']===2 && $china['records']===3, 'cross-month IP contributes only current month visits');
+check($archive===['pv'=>1,'visits'=>1,'chinaVisits'=>1,'from'=>'2026-11-30 23:59:59','until'=>'2026-12-01'], 'closed periods contain aggregate counts only');
+$traffic->db->exec("DELETE FROM wp_baiduseo_liuliang WHERE shibie='previous'");
+check($report->snapshot($dec,$archive)['summary']['totalPv']===7,'expired traffic survives without double counting');
+$jan = new DateTimeImmutable('2027-01-01T00:01:00+08:00');
+$data=$report->snapshot($jan,$archive);
+check($data['summary']['totalPv']===7 && $data['summary']['monthPv']===0 && !$data['monthlyGeo'], 'new year rolls over exactly once');
+$traffic->db->exec("INSERT INTO wp_baiduseo_liuliang(time,ip,shibie) VALUES ('2026-12-31 16:00:00','192.0.2.1','new-year')");
+$data=$report->snapshot($jan,$archive);
+check($data['summary']['totalPv']===8 && $data['summary']['monthPv']===1 && $data['summary']['totalChinaVisits']===5, 'first new month visitor is counted exactly once');
 echo "Report aggregation, privacy, time boundaries, and failure handling passed.\n";
