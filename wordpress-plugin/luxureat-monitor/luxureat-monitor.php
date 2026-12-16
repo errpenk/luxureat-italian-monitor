@@ -2,12 +2,13 @@
 /**
  * Plugin Name: LuxurEat Italian Monitor Connector
  * Description: Collega il monitor italiano alle statistiche SEO合集, con geolocalizzazione locale e accesso amministratore.
- * Version: 1.5.0
+ * Version: 1.6.0
  * Requires PHP: 8.0
  */
 if (!defined('ABSPATH')) exit;
 require_once __DIR__ . '/includes/class-report.php';
 require_once __DIR__ . '/includes/test-browser.php';
+require_once __DIR__ . '/includes/visitor-ip.php';
 
 const LUXUREAT_MONITOR_ORIGIN = 'https://errpenk.github.io';
 const LUXUREAT_MONITOR_URL = 'https://errpenk.github.io/luxureat-italian-monitor/';
@@ -15,13 +16,6 @@ const LUXUREAT_MONITOR_URL = 'https://errpenk.github.io/luxureat-italian-monitor
 add_action('admin_menu', static function () {
     add_management_page('Monitor SEO · Italiano', 'Monitor SEO · Italiano', 'manage_options', 'luxureat-monitor', 'luxureat_monitor_page');
 });
-
-// Never accept a client-supplied forwarding header as the administrator's address.
-function luxureat_monitor_current_ip(): ?string {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return null;
-    return inet_ntop(inet_pton($ip));
-}
 
 function luxureat_monitor_page() {
     if (!current_user_can('manage_options')) wp_die('Accesso non autorizzato');
@@ -44,7 +38,7 @@ function luxureat_monitor_page() {
     echo '</form><p>Geolocalizzazione per Paese: <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP Lite</a> (CC BY 4.0). La posizione IP è una stima e non identifica la posizione fisica del visitatore.</p></div>';
     luxureat_test_browser_form();
     echo '<div class="wrap"><h2>Stato della connessione</h2><button class="button" id="monitor-check">Verifica statistiche</button><pre id="monitor-check-result" role="status" style="white-space:pre-wrap"></pre></div>';
-    wp_enqueue_script('luxureat-monitor-check', plugins_url('assets/check.js', __FILE__), [], '1.5.0', true);
+    wp_enqueue_script('luxureat-monitor-check', plugins_url('assets/check.js', __FILE__), [], '1.6.0', true);
     wp_add_inline_script('luxureat-monitor-check', 'window.LuxureatMonitorCheck=' . wp_json_encode(['url' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('luxureat_monitor_snapshot')]) . ';', 'before');
 }
 
