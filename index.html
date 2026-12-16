@@ -8,11 +8,11 @@
   <title>LuxurEat · Monitor SEO</title>
 
   <link rel="preconnect" href="https://luxureat.cn" crossorigin>
-  <link rel="modulepreload" href="app.js?v=20261216-total">
-  <link rel="modulepreload" href="sync-client.mjs?v=20261216-total">
-  <link rel="modulepreload" href="geo.js?v=20261216-total">
+  <link rel="modulepreload" href="app.js?v=20261216-period">
+  <link rel="modulepreload" href="sync-client.mjs?v=20261216-period">
+  <link rel="modulepreload" href="geo.js?v=20261216-period">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="dashboard.css?v=20261216-total">
+  <link rel="stylesheet" href="dashboard.css?v=20261216-period">
 </head>
 
 <body>
@@ -183,12 +183,18 @@
       <!-- GEOGRAPHIC ANALYSIS -->
       <section
         class="geo-section"
-        aria-label="Analisi geografica del traffico · Questo mese"
+        aria-label="Analisi geografica del traffico"
       >
 
         <div class="geo-heading">
-          <h2>Analisi geografica del traffico · Questo mese</h2>
-          <p id="geo-period" class="data-note">In attesa della connessione WordPress.</p>
+          <div class="geo-toolbar">
+            <h2>Analisi geografica del traffico</h2>
+            <div class="geo-switch" role="group" aria-label="Periodo di analisi">
+              <button type="button" id="geo-month" aria-pressed="true" disabled>Questo mese</button>
+              <button type="button" id="geo-total" aria-pressed="false" disabled>Totale</button>
+            </div>
+          </div>
+          <p id="geo-period" role="status" class="data-note">In attesa della connessione WordPress.</p>
           
         </div>
 
@@ -247,7 +253,7 @@
 
 
   <!-- EXISTING DASHBOARD -->
-  <script type="module" src="app.js?v=20261216-total"></script>
+  <script type="module" src="app.js?v=20261216-period"></script>
 
 </body>
 </html>

@@ -108,19 +108,38 @@ final class Report {
     // Only closed periods are added. Persist no IPs, URLs, or visitor identifiers.
     public function closeMonths(DateTimeImmutable $now, array $archive): array {
         $end = $now->setTimezone($this->display)->modify('first day of this month')->setTime(0, 0);
+        // Upgrade the pre-geography archive only when its entire interval
+        // is still available. Keep the original counters if rows have expired.
+        if (isset($archive['until']) && !isset($archive['regions'])) {
+            $restored = $this->closeMonths(new DateTimeImmutable($archive['until'], $this->display), []);
+            if ($restored['pv'] === $archive['pv'] && $restored['visits'] === $archive['visits']
+                && $restored['chinaVisits'] === $archive['chinaVisits']) {
+                $archive = $restored;
+            } else {
+                $archive['regions'] = [];
+                $archive['incomplete'] = true;
+            }
+        }
         $start = isset($archive['until']) ? new DateTimeImmutable($archive['until'], $this->display) : null;
         if ($start && $start >= $end) return $archive;
-        $archive += ['pv' => 0, 'visits' => 0, 'chinaVisits' => 0, 'from' => null];
+        $archive += ['pv' => 0, 'visits' => 0, 'chinaVisits' => 0, 'from' => null, 'regions' => []];
         [$where, $args] = $this->where($start, $end);
         $rows = $this->query("SELECT ip, COUNT(*) AS pageviews, MIN(time) AS firstTime,
-            SUM(CASE WHEN status=1 THEN 1 ELSE 0 END) AS records
+            SUM(CASE WHEN status=1 THEN 1 ELSE 0 END) AS records,
+            SUM(CASE WHEN status=1 AND is_new=0 THEN 1 ELSE 0 END) AS newVisitors
             FROM {$this->table}{$where} GROUP BY ip", $args);
         $first = null;
         foreach ($rows as $row) {
             $archive['pv'] += (int)$row['pageviews'];
             $archive['visits'] += (int)$row['records'];
             $location = ($this->locate)((string)$row['ip']);
-            if (($location['iso3'] ?? '') === 'CHN') {
+            $code = $location['iso3'] ?? 'Unknown';
+            $archive['regions'][$code] ??= ['region' => $location['region'] ?? 'Unknown',
+                'iso3' => $location['iso3'] ?? null, 'pageviews' => 0, 'records' => 0, 'newVisitors' => 0];
+            foreach (['pageviews', 'records', 'newVisitors'] as $key) {
+                $archive['regions'][$code][$key] += (int)$row[$key];
+            }
+            if ($code === 'CHN') {
                 $archive['chinaVisits'] += (int)$row['records'];
             }
             if ($first === null || $row['firstTime'] < $first) $first = $row['firstTime'];
@@ -220,6 +239,7 @@ final class Report {
         foreach ($periods as $name => [$start, $end]) {
             $summary[$name . 'China'] = $this->totals($start, $end, array_values($chinaIps[$name]));
         }
+        $retainedByCode = $geo;
         $geo = array_values($geo);
         usort($geo, static fn($a, $b) => $b['records'] <=> $a['records']);
         $format = fn($value) => $value ? (new DateTimeImmutable($value, $this->storage))->setTimezone($this->display)->format('Y-m-d H:i:s') : null;
@@ -236,7 +256,21 @@ final class Report {
         $summary['totalVisits'] = ($archive['visits'] ?? 0) + $summary['monthVisits'];
         $summary['totalChinaVisits'] = ($archive['chinaVisits'] ?? 0) + $summary['monthChina']['visits'];
         $summary['totalFrom'] = $archive['from'] ?? $format($first);
+        $totalGeo = $archive['regions'];
+        foreach ($monthly as $code => $row) {
+            if (!isset($totalGeo[$code])) {
+                $totalGeo[$code] = $row;
+            } else {
+                foreach (['pageviews', 'records', 'newVisitors'] as $key) $totalGeo[$code][$key] += $row[$key];
+            }
+        }
+        // Monthly IP counts cannot be added: the same address may recur.
+        $complete = array_sum(array_column($geo, 'pageviews')) === $summary['totalPv'];
+        foreach ($totalGeo as $code => $row) {
+            $totalGeo[$code]['uniqueIps'] = $complete ? ($retainedByCode[$code]['uniqueIps'] ?? 0) : null;
+        }
         return [
+            'totalGeo' => empty($archive['incomplete']) ? array_values($totalGeo) : null,
             'monthlyGeo' => array_values($monthly),
             'schemaVersion' => 1, 'updatedAt' => $now->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
             'timezone' => 'Asia/Shanghai', 'summary' => $summary, 'pages' => $pages,

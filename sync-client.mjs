@@ -34,11 +34,19 @@ export function validateSnapshot(input) {
     if (!text(row.label, 600) || !count(row.value)) throw new Error('Pagina non valida.');
     return {label: row.label, value: row.value, sharePct: summary.monthPv ? 100*row.value/summary.monthPv : 0};
   });
-  const geo = input.monthlyGeo.map(row => {
-    if (!text(row.region, 100) || !(row.iso3 === null || /^[A-Z]{3}$/.test(row.iso3)) ||
-        !['records','pageviews','newVisitors','uniqueIps'].every(key => count(row[key])) || row.records > row.pageviews || row.newVisitors > row.records) throw new Error('Dati geografici non validi.');
-    return {region: row.region, iso3: row.iso3, records: row.records, pageviews: row.pageviews, newVisitors: row.newVisitors, uniqueIps: row.uniqueIps};
-  });
+  function distribution(rows, withIps = true) {
+    if (!Array.isArray(rows) || rows.length > 260) throw new Error('Distribuzione geografica non valida.');
+    const seen = new Set();
+    return rows.map(row => {
+      if (!text(row.region, 100) || !(row.iso3 === null || /^[A-Z]{3}$/.test(row.iso3)) || seen.has(row.iso3) ||
+          !['records','pageviews','newVisitors'].every(key => count(row[key])) || row.records > row.pageviews ||
+          row.newVisitors > row.records || (withIps && !count(row.uniqueIps))) throw new Error('Dati geografici non validi.');
+      seen.add(row.iso3);
+      return {region: row.region, iso3: row.iso3, records: row.records, pageviews: row.pageviews,
+        newVisitors: row.newVisitors, uniqueIps: withIps ? row.uniqueIps : null};
+    });
+  }
+  const geo = distribution(input.monthlyGeo);
   const m = input.geoMeta;
   const sum = key => geo.reduce((total,row) => total + row[key],0);
   if (!count(m?.excludedIpCount) || sum('pageviews') !== summary.monthPv || sum('records') !== summary.monthVisits ||
@@ -46,11 +54,21 @@ export function validateSnapshot(input) {
     throw new Error('Totali geografici mensili incoerenti.');
   }
   const beijing = new Date(Date.parse(input.updatedAt) + 8 * 3600000).toISOString().slice(0,10);
+  const completeIps = m.pageviews === summary.totalPv && m.records === summary.totalVisits;
+  const totalGeo = distribution(input.totalGeo ?? input.geo, completeIps);
+  const cumulative = key => totalGeo.reduce((total,row) => total + row[key],0);
+  if (cumulative('pageviews') !== summary.totalPv || cumulative('records') !== summary.totalVisits ||
+      (totalGeo.find(row => row.iso3 === 'CHN')?.records ?? 0) !== summary.totalChinaVisits) {
+    throw new Error('Totali geografici cumulativi incoerenti.');
+  }
+  const totalGeoMeta = {from:summary.totalFrom, to:beijing, scope:'total', records:summary.totalVisits,
+    pageviews:summary.totalPv, uniqueIps:completeIps ? cumulative('uniqueIps') : null,
+    databaseBuild:text(m.databaseBuild,20) ? m.databaseBuild : null};
   const dailySeries = series(input.dailySeries,24);
   const weeklySeries = series(input.weeklySeries,7);
   if (dailySeries[0].total !== summary.todayPv || dailySeries[1].total !== summary.yesterdayPv || weeklySeries[0].total !== summary.weekPv) throw new Error('Grafici e totali del traffico non corrispondono.');
   return {schemaVersion: 1, updatedAt: input.updatedAt, timezone: input.timezone, summary, pages, geo,
-    dailySeries, weeklySeries,
+    dailySeries, weeklySeries, totalGeo, totalGeoMeta,
     geoMeta: {from:beijing.slice(0,8)+'01',to:beijing,scope:'month',records:summary.monthVisits,pageviews:summary.monthPv,uniqueIps:sum('uniqueIps'),
       excludedIpCount:m.excludedIpCount,databaseBuild: text(m.databaseBuild,20) ? m.databaseBuild : null,provider:'DB-IP Lite'}};
 }

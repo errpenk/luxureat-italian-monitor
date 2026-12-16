@@ -2,7 +2,7 @@
 /**
  * Plugin Name: LuxurEat Italian Monitor Connector
  * Description: Collega il monitor italiano alle statistiche SEO合集, con geolocalizzazione locale e accesso amministratore.
- * Version: 1.4.0
+ * Version: 1.5.0
  * Requires PHP: 8.0
  */
 if (!defined('ABSPATH')) exit;
@@ -44,7 +44,7 @@ function luxureat_monitor_page() {
     echo '</form><p>Geolocalizzazione per Paese: <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP Lite</a> (CC BY 4.0). La posizione IP è una stima e non identifica la posizione fisica del visitatore.</p></div>';
     luxureat_test_browser_form();
     echo '<div class="wrap"><h2>Stato della connessione</h2><button class="button" id="monitor-check">Verifica statistiche</button><pre id="monitor-check-result" role="status" style="white-space:pre-wrap"></pre></div>';
-    wp_enqueue_script('luxureat-monitor-check', plugins_url('assets/check.js', __FILE__), [], '1.4.0', true);
+    wp_enqueue_script('luxureat-monitor-check', plugins_url('assets/check.js', __FILE__), [], '1.5.0', true);
     wp_add_inline_script('luxureat-monitor-check', 'window.LuxureatMonitorCheck=' . wp_json_encode(['url' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('luxureat_monitor_snapshot')]) . ';', 'before');
 }
 
@@ -83,7 +83,7 @@ function luxureat_monitor_db_path() {
 
 function luxureat_monitor_snapshot() {
     $cached = get_transient('luxureat_monitor_snapshot');
-    if (isset($cached['monthlyGeo'], $cached['summary']['totalPv'], $cached['updatedAt']) &&
+    if (isset($cached['totalGeo'], $cached['monthlyGeo'], $cached['summary']['totalPv'], $cached['updatedAt']) &&
         gmdate('Y-m-d', strtotime($cached['updatedAt']) + 8 * HOUR_IN_SECONDS) === gmdate('Y-m-d', time() + 8 * HOUR_IN_SECONDS)) return $cached;
     $reader = null;
     try {

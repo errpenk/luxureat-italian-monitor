@@ -1,5 +1,5 @@
-import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, recentSummary } from './sync-client.mjs?v=20261216-total';
-import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261216-total';
+import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, recentSummary } from './sync-client.mjs?v=20261216-period';
+import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261216-period';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
 const $ = (id) => document.getElementById(id);
@@ -100,6 +100,37 @@ const summaryKey = 'luxureat-monitor-summary-v4';
 let lastUpdated = 0;
 let fetching = false;
 let monitorLink = DEFAULT_MONITOR_LINK;
+let latestSnapshot;
+let geoController;
+let geoScope = 'month';
+const scopeButtons = {month: $('geo-month'), total: $('geo-total')};
+try {
+  if (localStorage.getItem('luxureat-geo-period') === 'total') geoScope = 'total';
+} catch { /* Optional preference. */ }
+
+function drawGeography() {
+  geoController?.abort();
+  geoController = new AbortController();
+  const {signal} = geoController;
+  for (const [scope, button] of Object.entries(scopeButtons)) {
+    button.disabled = false;
+    button.setAttribute('aria-pressed', String(scope === geoScope));
+  }
+  const {geo, geoMeta, totalGeo, totalGeoMeta} = latestSnapshot;
+  const [rows, meta] = geoScope === 'month' ? [geo, geoMeta] : [totalGeo, totalGeoMeta];
+  renderGeo(rows, meta, signal).catch(error => {
+    if (!signal.aborted) showStatus(error.message, true);
+  });
+}
+for (const [scope, button] of Object.entries(scopeButtons)) {
+  button.addEventListener('click', () => {
+    if (!latestSnapshot || scope === geoScope) return;
+    geoScope = scope;
+    try { localStorage.setItem('luxureat-geo-period', scope); } catch { /* Optional. */ }
+    drawGeography();
+  });
+}
+
 async function refreshMonitor() {
   let url;
   try { url = snapshotUrl(monitorLink); }
@@ -138,9 +169,8 @@ async function refreshMonitor() {
   try { sessionStorage.setItem(summaryKey, JSON.stringify({summary:data.summary, updatedAt:data.updatedAt})); }
   catch { /* Storage is optional. */ }
   showStatus('Sincronizzato. Aggiornamento automatico ogni 5 minuti.');
-  try {
-    await renderGeo(data.geo,data.geoMeta,active.signal);
-  } catch (error) { if (!active.signal.aborted) showStatus(error.message,true); }
+  latestSnapshot = data;
+  drawGeography();
 }
 function startMonitor() {
   clearInterval(refreshTimer);

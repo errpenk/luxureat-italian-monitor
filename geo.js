@@ -11,7 +11,7 @@ export function groupGeography(rows, total) {
   const minor = detailed.filter(row => row.region !== 'Unknown' && row.percentage < 1);
   const visible = detailed.filter(row => row.region === 'Unknown' || row.percentage >= 1);
   if (minor.length) visible.push({region:'Other',records:minor.reduce((s,r)=>s+r.records,0),
-    pageviews:minor.reduce((s,r)=>s+r.pageviews,0),uniqueIps:minor.reduce((s,r)=>s+r.uniqueIps,0),
+    pageviews:minor.reduce((s,r)=>s+r.pageviews,0),uniqueIps:minor.some(r=>r.uniqueIps === null) ? null : minor.reduce((s,r)=>s+r.uniqueIps,0),
     percentage:minor.reduce((s,r)=>s+r.percentage,0)});
   return {detailed, minor, visible};
 }
@@ -56,8 +56,10 @@ export async function renderGeo(rows, meta, signal) {
   const regions = rows.map(row => ({...row, region: names[row.iso3] ?? row.region}));
   const {detailed, minor, visible} = groupGeography(regions, meta.records);
   const otherWasOpen = document.getElementById('geo-other-toggle')?.getAttribute('aria-expanded') === 'true';
+  const period = meta.scope === 'month' ? 'Mese in corso' : 'Totale';
+  const ipLabel = meta.uniqueIps === null ? '' : ` · ${meta.uniqueIps} IP`;
   document.getElementById('geo-period').textContent = meta.from
-    ? `Mese in corso · ${meta.from.slice(0,10)} – ${meta.to.slice(0,10)} · ${meta.records} visite · ${meta.uniqueIps} IP · ${meta.pageviews} PV`
+    ? `${period} · ${meta.from.slice(0,10)} – ${meta.to.slice(0,10)} · ${meta.records} visite${ipLabel} · ${meta.pageviews} PV`
     : 'Nessuna visita registrata nel periodo disponibile.';
   document.getElementById('geo-attribution').textContent = `Geolocalizzazione per Paese o regione · Database ${meta.databaseBuild || 'DB-IP Lite'}`;
   const table = document.createElement('table');
@@ -70,7 +72,7 @@ export async function renderGeo(rows, meta, signal) {
   let otherRow;
   for (const row of visible) {
     const tr = body.insertRow();
-    for (const value of [row.region,formatVisitShare(row.percentage),row.uniqueIps,row.pageviews]) tr.insertCell().textContent = value;
+    for (const value of [row.region,formatVisitShare(row.percentage),row.uniqueIps ?? '—',row.pageviews]) tr.insertCell().textContent = value;
     if (row.region === 'Other') otherRow = tr;
   }
   if (otherRow) {
@@ -102,7 +104,7 @@ export async function renderGeo(rows, meta, signal) {
     const detailBody = detailTable.createTBody();
     for (const row of minor) {
       const tr = detailBody.insertRow();
-      for (const value of [row.region, row.uniqueIps, row.pageviews]) tr.insertCell().textContent = value;
+      for (const value of [row.region, row.uniqueIps ?? '—', row.pageviews]) tr.insertCell().textContent = value;
     }
     const scroll = document.createElement('div');
     scroll.className = 'geo-other-scroll';

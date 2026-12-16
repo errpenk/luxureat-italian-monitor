@@ -33,6 +33,7 @@ test('the accepted payload excludes raw identifiers and untrusted colors',()=>{
   Object.assign(data.summary,{monthPv:3,monthVisits:2,totalPv:3,totalVisits:2,totalFrom:'2026-12-01 01:00:00'});
   data.monthlyGeo=[{region:'Unknown',iso3:null,records:2,pageviews:3,newVisitors:1,uniqueIps:1,ip:'192.0.2.10'}];
   Object.assign(data.geoMeta,{records:2,pageviews:3,uniqueIps:1});
+  data.geo=data.monthlyGeo;
   const safe=validateSnapshot(data);
   assert.equal(JSON.stringify(safe).includes('192.0.2.10'),false);
   assert.equal('cookie' in safe,false);
@@ -46,7 +47,19 @@ test('monthly geography, retained records and cumulative totals have distinct sc
     {region:'China',iso3:'CHN',records:6,pageviews:10,newVisitors:1,uniqueIps:2},
     {region:'Unknown',iso3:null,records:4,pageviews:90,newVisitors:1,uniqueIps:2}
   ];
+  data.totalGeo=[
+    {region:'China',iso3:'CHN',records:12,pageviews:20,newVisitors:1,uniqueIps:null},
+    {region:'Unknown',iso3:null,records:18,pageviews:190,newVisitors:1,uniqueIps:null}
+  ];
   data.updatedAt='2026-11-30T16:30:00Z';
+  const {totalGeo,totalGeoMeta}=validateSnapshot(data);
+  assert.equal(totalGeoMeta.scope,'total');
+  assert.equal(totalGeoMeta.from, data.summary.totalFrom);
+  assert.equal(totalGeoMeta.uniqueIps,null);
+  assert.equal(totalGeo[0].pageviews,20);
+  data.totalGeo[0].records=13;
+  assert.throws(()=>validateSnapshot(data));
+  data.totalGeo[0].records=12;
   const {summary,geoMeta,geo}=validateSnapshot(data);
   assert.equal(geoMeta.from,'2026-12-01');
   assert.equal(geoMeta.to,'2026-12-01');
