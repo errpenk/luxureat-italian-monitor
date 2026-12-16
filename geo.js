@@ -61,7 +61,7 @@ export async function renderGeo(rows, meta, signal) {
   document.getElementById('geo-period').textContent = meta.from
     ? `${period} · ${meta.from.slice(0,10)} – ${meta.to.slice(0,10)} · ${meta.records} visite${ipLabel} · ${meta.pageviews} PV`
     : 'Nessuna visita registrata nel periodo disponibile.';
-  document.getElementById('geo-attribution').textContent = `Geolocalizzazione per Paese o regione · Database ${meta.databaseBuild || 'DB-IP Lite'}`;
+  document.getElementById('geo-attribution').textContent = `Geolocalizzazione per Paese o regione · ${meta.provider || 'DB-IP Lite'}`;
   const table = document.createElement('table');
   table.className = 'geo-table';
   const head = table.createTHead().insertRow();

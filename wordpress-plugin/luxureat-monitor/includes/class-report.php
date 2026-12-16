@@ -105,6 +105,17 @@ final class Report {
         }
     }
 
+    // Reclassify only when every underlying visit is still available.
+    // Never trade the historic counters for a partial rolling window.
+    public function reclassifyArchive(array $archive, array $builds): array {
+        if (!isset($archive['until']) || !empty($archive['refresh']) || ($archive['builds'] ?? []) === $builds) return $archive;
+        $rebuilt = $this->closeMonths(new DateTimeImmutable($archive['until'], $this->display), []);
+        foreach (['pv','visits','from'] as $field) {
+            if ($rebuilt[$field] !== $archive[$field]) return $archive;
+        }
+        return $rebuilt;
+    }
+
     // Only closed periods are added. Persist no IPs, URLs, or visitor identifiers.
     public function closeMonths(DateTimeImmutable $now, array $archive): array {
         $end = $now->setTimezone($this->display)->modify('first day of this month')->setTime(0, 0);

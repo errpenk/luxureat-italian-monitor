@@ -2,13 +2,15 @@
 /**
  * Plugin Name: LuxurEat Italian Monitor Connector
  * Description: Collega il monitor italiano alle statistiche SEO合集, con geolocalizzazione locale e accesso amministratore.
- * Version: 1.6.0
+ * Version: 1.7.0
  * Requires PHP: 8.0
  */
 if (!defined('ABSPATH')) exit;
 require_once __DIR__ . '/includes/class-report.php';
 require_once __DIR__ . '/includes/test-browser.php';
 require_once __DIR__ . '/includes/visitor-ip.php';
+require_once __DIR__ . '/includes/class-country-resolver.php';
+require_once __DIR__ . '/includes/country-updates.php';
 
 const LUXUREAT_MONITOR_ORIGIN = 'https://errpenk.github.io';
 const LUXUREAT_MONITOR_URL = 'https://errpenk.github.io/luxureat-italian-monitor/';
@@ -35,10 +37,10 @@ function luxureat_monitor_page() {
     }
     echo '<p><label><input type="checkbox" name="public_reporting" value="1" ' . checked((bool)get_option('luxureat_monitor_public_reporting'), true, false) . '> Consenti la lettura pubblica dei soli report aggregati (PV, UV, IP totali, Paesi e pagine pubbliche). Nessun IP o identificatore individuale viene esportato.</label></p>';
     submit_button('Salva esclusioni');
-    echo '</form><p>Geolocalizzazione per Paese: <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP Lite</a> (CC BY 4.0). La posizione IP è una stima e non identifica la posizione fisica del visitatore.</p></div>';
+    echo '</form><p>Geolocalizzazione per Paese: <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP Lite</a> (CC BY 4.0), User Country e IPtoASN. La posizione IP è una stima e non identifica la posizione fisica del visitatore.</p></div>';
     luxureat_test_browser_form();
     echo '<div class="wrap"><h2>Stato della connessione</h2><button class="button" id="monitor-check">Verifica statistiche</button><pre id="monitor-check-result" role="status" style="white-space:pre-wrap"></pre></div>';
-    wp_enqueue_script('luxureat-monitor-check', plugins_url('assets/check.js', __FILE__), [], '1.6.0', true);
+    wp_enqueue_script('luxureat-monitor-check', plugins_url('assets/check.js', __FILE__), [], '1.7.0', true);
     wp_add_inline_script('luxureat-monitor-check', 'window.LuxureatMonitorCheck=' . wp_json_encode(['url' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('luxureat_monitor_snapshot')]) . ';', 'before');
 }
 
@@ -69,26 +71,17 @@ add_action('admin_post_luxureat_monitor_settings', static function () {
     exit;
 });
 
-function luxureat_monitor_db_path() {
-    $upload = wp_upload_dir();
-    $updated = $upload['basedir'] . '/luxureat-monitor/country.mmdb';
-    return is_readable($updated) ? $updated : __DIR__ . '/data/country.mmdb';
-}
-
 function luxureat_monitor_snapshot() {
     $cached = get_transient('luxureat_monitor_snapshot');
-    if (isset($cached['totalGeo'], $cached['monthlyGeo'], $cached['summary']['totalPv'], $cached['updatedAt']) &&
+    if (isset($cached['geoMeta']['builds'], $cached['totalGeo'], $cached['monthlyGeo'], $cached['summary']['totalPv'], $cached['updatedAt']) &&
         gmdate('Y-m-d', strtotime($cached['updatedAt']) + 8 * HOUR_IN_SECONDS) === gmdate('Y-m-d', time() + 8 * HOUR_IN_SECONDS)) return $cached;
-    $reader = null;
+    $locate = null;
     try {
         require_once __DIR__ . '/vendor/autoload.php';
         $countries = require __DIR__ . '/includes/countries.php';
-        $reader = new \MaxMind\Db\Reader(luxureat_monitor_db_path());
-        $locate = static function ($ip) use ($reader, $countries) {
-            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return null;
-            $result = $reader->get($ip);
-            return $countries[$result['country']['iso_code'] ?? ''] ?? null;
-        };
+        $upload = wp_upload_dir();
+        $locate = new \LuxureatMonitor\CountryResolver($countries, __DIR__ . '/data', $upload['basedir'] . '/luxureat-monitor');
+        $builds = $locate->builds();
         global $wpdb;
         // Keep summary, series and geography within a single consistent DB snapshot.
         if ($wpdb->query('START TRANSACTION WITH CONSISTENT SNAPSHOT') === false) throw new \RuntimeException('Statistiche temporaneamente non disponibili');
@@ -104,22 +97,23 @@ function luxureat_monitor_snapshot() {
             };
             $report = new \LuxureatMonitor\Report($wpdb, wp_timezone(), get_option('luxureat_monitor_excluded_ips', []), $locate, $page_allowed);
             $previous = get_option('luxureat_monitor_closed_months', []);
-            $archive = $previous;
+            $archive = $report->reclassifyArchive($previous, $builds);
             $snapshot = $report->snapshot(null, $archive);
+            $archive['builds'] = $builds;
         } finally {
             $wpdb->query('ROLLBACK');
         }
         if ($archive !== $previous) update_option('luxureat_monitor_closed_months', $archive, false);
-        $snapshot['geoMeta']['databaseBuild'] = gmdate('Y-m-d', $reader->metadata()->buildEpoch);
-        $snapshot['geoMeta']['provider'] = 'DB-IP Lite';
-        $reader->close();
-        $reader = null;
+        $snapshot['geoMeta']['databaseBuild'] = $builds['country'];
+        $snapshot['geoMeta']['builds'] = $builds;
+        $snapshot['geoMeta']['provider'] = implode(' + ', \LuxureatMonitor\CountryResolver::SOURCES);
         set_transient('luxureat_monitor_snapshot', $snapshot, 60);
         return $snapshot;
     } catch (\Throwable $error) {
-        if ($reader) $reader->close();
         set_transient('luxureat_monitor_last_error', get_class($error) . ': ' . $error->getMessage(), 600);
         throw new \RuntimeException('Sincronizzazione non riuscita. Verifica SEO合集 e il database geografico, poi riprova.');
+    } finally {
+        if ($locate) $locate->close();
     }
 }
 add_action('wp_ajax_luxureat_monitor_snapshot', static function () {
@@ -208,7 +202,11 @@ add_action('luxureat_monitor_update_database', static function () {
 
 // Keep the cumulative counter going even when nobody opens the dashboard.
 add_action('init', static function () {
-    if (get_option('luxureat_monitor_public_reporting') && !wp_next_scheduled('luxureat_monitor_close_month')) {
+    if (!get_option('luxureat_monitor_public_reporting')) return;
+    if (!wp_next_scheduled('luxureat_monitor_update_database')) {
+        wp_schedule_event(time() + DAY_IN_SECONDS, 'daily', 'luxureat_monitor_update_database');
+    }
+    if (!wp_next_scheduled('luxureat_monitor_close_month')) {
         wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'luxureat_monitor_close_month');
     }
 });

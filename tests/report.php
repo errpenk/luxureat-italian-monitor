@@ -1,7 +1,16 @@
 <?php
 define('ARRAY_A', 'ARRAY_A');
 require __DIR__ . '/../wordpress-plugin/luxureat-monitor/includes/class-report.php';
+require __DIR__ . '/../wordpress-plugin/luxureat-monitor/includes/class-country-resolver.php';
+use LuxureatMonitor\CountryResolver;
 function check($condition, $message) { if (!$condition) throw new RuntimeException($message); }
+check(CountryResolver::choose('US','CN','CN')==='CN', 'two matching alternatives');
+check(CountryResolver::choose('CN','US','US')==='US', 'no regional preference');
+check(CountryResolver::choose('HK','SG','CN')==='HK', 'no majority retains original');
+check(CountryResolver::choose('IT','IT',null)==='IT', 'two primary sources agree');
+check(CountryResolver::choose('IT','CN',null)==='IT', 'missing third source');
+check(CountryResolver::choose(null,'SG','US')==='SG', 'missing primary');
+check(CountryResolver::choose(null,null,'US')===null, 'network alone cannot locate a visitor');
 final class FakeDatabase {
     public $prefix = 'wp_';
     public $last_error = '';
@@ -102,7 +111,12 @@ check(!str_contains(json_encode($archive),'192.0.2.') && !str_contains(json_enco
 check($archive['regions']['CHN']['pageviews']===1 && array_sum(array_column($data['totalGeo'],'pageviews'))===7,'archive and live month combined');
 unset($counters['regions']);
 check($counters===['pv'=>1,'visits'=>1,'chinaVisits'=>1,'from'=>'2026-11-30 23:59:59','until'=>'2026-12-01'], 'closed periods contain aggregate counts only');
+$newReport = new LuxureatMonitor\Report($traffic, new DateTimeZone('UTC'), ['192.0.2.3'],
+    static fn($ip) => ['region'=>'Italy','iso3'=>'ITA']);
+$updated=$newReport->reclassifyArchive($archive,['country'=>'new']);
+check($updated['chinaVisits']===0 && $updated['regions']['ITA']['records']===1 && $updated['pv']===$archive['pv'], 'refresh complete history only');
 $traffic->db->exec("DELETE FROM wp_baiduseo_liuliang WHERE shibie='previous'");
+check($newReport->reclassifyArchive($archive,['country'=>'new'])===$archive,'never replace incomplete history');
 check($report->snapshot($dec,$archive)['summary']['totalPv']===7,'expired traffic survives without double counting');
 $jan = new DateTimeImmutable('2027-01-01T00:01:00+08:00');
 $data=$report->snapshot($jan,$archive);

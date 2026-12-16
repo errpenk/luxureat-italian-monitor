@@ -1,5 +1,6 @@
 import { cp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -29,10 +30,22 @@ for (let back = 0; back < 2; back++) {
   break;
 }
 if (!downloaded) throw new Error('The country database is unavailable; plugin was not built.');
-await writeFile(new URL('data/NOTICE.txt',plugin),`IP Geolocation by DB-IP (https://db-ip.com).\nDB-IP Country Lite ${downloaded}, licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/\nCountry names and codes from i18n-iso-countries (MIT).\n`);
+const base = 'https://github.com/sapics/ip-location-db/releases/download/';
+for (const name of ['user-country', 'iptoasn-country']) {
+  const request = async path => {
+    const response = await fetch(base + path, {signal:AbortSignal.timeout(60000)});
+    if (!response.ok) throw new Error('Failed to download ' + path);
+    return response;
+  };
+  const expected = (await (await request('checksum/' + name + '.mmdb.sha256')).text()).trim().split(/\s+/)[0];
+  const bytes = Buffer.from(await (await request('latest/' + name + '.mmdb')).arrayBuffer());
+  if (createHash('sha256').update(bytes).digest('hex') !== expected) throw new Error('Invalid checksum for ' + name);
+  await writeFile(new URL('data/' + name + '.mmdb', plugin),bytes);
+}
+await writeFile(new URL('data/NOTICE.txt',plugin),`IP Geolocation by DB-IP (https://db-ip.com).\nDB-IP Country Lite ${downloaded}, licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/\nUser Country and IPtoASN Country, PDDL: https://github.com/sapics/ip-location-db\nCountry names and codes from i18n-iso-countries (MIT).\n`);
 await cp(new URL('node_modules/i18n-iso-countries/LICENSE',root),new URL('data/COUNTRIES-LICENSE.txt',plugin));
 await readFile(new URL('vendor/autoload.php',plugin));
-execFileSync('php',['-r',`require $argv[1].'/vendor/autoload.php'; $r=new MaxMind\\Db\\Reader($argv[1].'/data/country.mmdb'); echo $r->metadata()->databaseType, PHP_EOL; $r->close();`,fileURLToPath(plugin)],{stdio:'inherit'});
+for (const name of ['country','user-country','iptoasn-country']) execFileSync('php',['-r',`require $argv[1].'/vendor/autoload.php'; $r=new MaxMind\\Db\\Reader($argv[1].'/data/'.$argv[2].'.mmdb'); echo $r->metadata()->databaseType, PHP_EOL; $r->close();`,fileURLToPath(plugin),name],{stdio:'inherit'});
 await rm(dest,{recursive:true,force:true});
 await mkdir(dest,{recursive:true});
 await cp(plugin,dest,{recursive:true,filter:src=>!src.endsWith('/check.js') || src.includes('/assets/')});

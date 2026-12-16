@@ -61,16 +61,17 @@ export function validateSnapshot(input) {
       (totalGeo.find(row => row.iso3 === 'CHN')?.records ?? 0) !== summary.totalChinaVisits) {
     throw new Error('Totali geografici cumulativi incoerenti.');
   }
+  const provider = text(m.provider, 80) && m.provider ? m.provider : 'DB-IP Lite';
   const totalGeoMeta = {from:summary.totalFrom, to:beijing, scope:'total', records:summary.totalVisits,
     pageviews:summary.totalPv, uniqueIps:completeIps ? cumulative('uniqueIps') : null,
-    databaseBuild:text(m.databaseBuild,20) ? m.databaseBuild : null};
+    databaseBuild:text(m.databaseBuild,20) ? m.databaseBuild : null, provider};
   const dailySeries = series(input.dailySeries,24);
   const weeklySeries = series(input.weeklySeries,7);
   if (dailySeries[0].total !== summary.todayPv || dailySeries[1].total !== summary.yesterdayPv || weeklySeries[0].total !== summary.weekPv) throw new Error('Grafici e totali del traffico non corrispondono.');
   return {schemaVersion: 1, updatedAt: input.updatedAt, timezone: input.timezone, summary, pages, geo,
     dailySeries, weeklySeries, totalGeo, totalGeoMeta,
     geoMeta: {from:beijing.slice(0,8)+'01',to:beijing,scope:'month',records:summary.monthVisits,pageviews:summary.monthPv,uniqueIps:sum('uniqueIps'),
-      excludedIpCount:m.excludedIpCount,databaseBuild: text(m.databaseBuild,20) ? m.databaseBuild : null,provider:'DB-IP Lite'}};
+      excludedIpCount:m.excludedIpCount,databaseBuild: text(m.databaseBuild,20) ? m.databaseBuild : null,provider}};
 }
 
 export function validateSummary(input) {

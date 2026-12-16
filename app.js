@@ -1,5 +1,5 @@
-import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, recentSummary } from './sync-client.mjs?v=20261216-week';
-import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261216-week';
+import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, recentSummary } from './sync-client.mjs?v=20261216-geo3';
+import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261216-geo3';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
 const $ = (id) => document.getElementById(id);
@@ -99,7 +99,7 @@ function showStatus(message, failed = false) {
 }
 let controller;
 let refreshTimer;
-const summaryKey = 'luxureat-monitor-summary-v5';
+const summaryKey = 'luxureat-monitor-summary-v6';
 let lastUpdated = 0;
 let fetching = false;
 let monitorLink = DEFAULT_MONITOR_LINK;
