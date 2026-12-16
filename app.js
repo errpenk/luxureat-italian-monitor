@@ -105,11 +105,8 @@ let fetching = false;
 let monitorLink = DEFAULT_MONITOR_LINK;
 let latestSnapshot;
 let geoController;
-let geoScope = 'month';
-const scopeButtons = {month: $('geo-month'), total: $('geo-total')};
-try {
-  if (localStorage.getItem('luxureat-geo-period') === 'total') geoScope = 'total';
-} catch { /* Optional preference. */ }
+let geoScope = 'total';
+const scopeButtons = {total: $('geo-total'), month: $('geo-month')};
 
 function drawGeography() {
   geoController?.abort();
@@ -129,7 +126,6 @@ for (const [scope, button] of Object.entries(scopeButtons)) {
   button.addEventListener('click', () => {
     if (!latestSnapshot || scope === geoScope) return;
     geoScope = scope;
-    try { localStorage.setItem('luxureat-geo-period', scope); } catch { /* Optional. */ }
     drawGeography();
   });
 }
