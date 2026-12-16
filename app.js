@@ -38,7 +38,7 @@ function renderMetrics(data) {
     const visits = data.summary[period + 'Visits'];
     const china = data.summary[period + 'ChinaVisits'];
     $(id).textContent = visits ? `cina: ${formatVisitShare(visitPercentage(china, visits))}` : 'cina: —';
-    $(id).hidden = false;
+    $(id).hidden = period !== 'total';
   }
   $('data-updated').textContent = `Aggiornato: ${new Date(data.updatedAt).toLocaleString('it-IT')} · Dati in ora di Pechino (UTC+8)`;
   $('data-updated').hidden = false;
