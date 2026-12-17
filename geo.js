@@ -52,7 +52,7 @@ function nearCharts(signal) {
 }
 
 export async function renderGeo(rows, meta, signal) {
-  const names = {CHN:'Cina', HKG:'Hong Kong (Cina)', MAC:'Macao (Cina)'};
+  const names = {CHN:'Cina', HKG:'Hong Kong (Cina)', MAC:'Macao (Cina)', TWN:'Taiwan（Cina）'};
   const regions = rows.map(row => ({...row, region: names[row.iso3] ?? row.region}));
   const {detailed, minor, visible} = groupGeography(regions, meta.records);
   const otherWasOpen = document.getElementById('geo-other-toggle')?.getAttribute('aria-expanded') === 'true';

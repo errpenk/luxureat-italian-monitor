@@ -1,5 +1,5 @@
 import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, cachedSnapshot, recentSummary } from './sync-client.mjs?v=20261217-refresh1';
-import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261216-geo3';
+import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261217-geo4';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
 const $ = (id) => document.getElementById(id);
