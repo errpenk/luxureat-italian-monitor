@@ -187,7 +187,7 @@ function openDashboard() {
 }
 $('login-form').addEventListener('submit',async event => {
   event.preventDefault();
-  if ((await sha256($('password').value)) !== PASSWORD_SHA256) { $('login-error').hidden = false; return; }
+  if ((await sha256($('password').value.toLowerCase())) !== PASSWORD_SHA256) { $('login-error').hidden = false; return; }
   try { sessionStorage.setItem('luxureat-monitor-auth','1'); } catch { /* Login still works without browser storage. */ }
   openDashboard();
 });
