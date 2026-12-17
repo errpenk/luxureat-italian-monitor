@@ -1,4 +1,4 @@
-import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, recentSummary } from './sync-client.mjs?v=20261216-geo3';
+import { DEFAULT_MONITOR_LINK, resolveMonitorLink, snapshotUrl, validateSnapshot, cachedSnapshot, recentSummary } from './sync-client.mjs?v=20261217-refresh1';
 import { renderGeo, visitPercentage, formatVisitShare } from './geo.js?v=20261216-geo3';
 
 const PASSWORD_SHA256 = 'f16ba757861b8f2bf1a99438dcf7a080869ef9a4ab9f52517e4f890c1892794d';
@@ -97,8 +97,11 @@ function showStatus(message, failed = false) {
   $('sync-status').hidden = false;
   $('sync-status').classList.toggle('error', failed);
 }
-let controller;
+const pollMs = 60_000;
+const retryMs = [3_000, 10_000, 30_000];
+const snapshotKey = 'luxureat-monitor-snapshot-v1';
 let refreshTimer;
+let nextRefresh = 0;
 const summaryKey = 'luxureat-monitor-summary-v6';
 let lastUpdated = 0;
 let fetching = false;
@@ -118,8 +121,11 @@ function drawGeography() {
   }
   const {geo, geoMeta, totalGeo, totalGeoMeta} = latestSnapshot;
   const [rows, meta] = geoScope === 'month' ? [geo, geoMeta] : [totalGeo, totalGeoMeta];
+  $('geo-error').hidden = true;
   renderGeo(rows, meta, signal).catch(error => {
-    if (!signal.aborted) showStatus(error.message, true);
+    if (signal.aborted) return;
+    $('geo-error').textContent = error.message;
+    $('geo-error').hidden = false;
   });
 }
 for (const [scope, button] of Object.entries(scopeButtons)) {
@@ -130,60 +136,97 @@ for (const [scope, button] of Object.entries(scopeButtons)) {
   });
 }
 
-async function refreshMonitor() {
-  let url;
-  try { url = snapshotUrl(monitorLink); }
-  catch (error) { showStatus(error.message,true); return; }
-  controller?.abort();
-  const active = new AbortController();
-  controller = active;
-  fetching = true;
-  showStatus('Aggiornamento delle statistiche in corso…');
-  let data;
-  try {
-    const response = await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.any([active.signal,AbortSignal.timeout(90000)])});
-    if (active.signal.aborted) return;
-    if (response.status === 401 || response.status === 403) {
-      try { sessionStorage.removeItem(summaryKey); } catch { /* Storage is optional. */ }
-      if (!lastUpdated) {
-        for (const prefix of ['today','yesterday','week','month','total']) {
-          setMetric(prefix + '-pv', null);
-        }
-        $('week-china').hidden = $('month-china').hidden = $('total-china').hidden = $('data-updated').hidden = true;
-      }
-      throw new Error('Abilita i report aggregati in WordPress → Strumenti → Monitor SEO · Italiano.');
-    }
-    if (!response.ok) throw new Error(`WordPress non disponibile (HTTP ${response.status}).`);
-    data = validateSnapshot(await response.json());
-    if (active.signal.aborted) return;
-  } catch (error) {
-    if (active.signal.aborted) return;
-    showStatus(`${error.name === 'TimeoutError' ? 'Tempo di attesa esaurito.' : error.message} I dati eventualmente visibili non sono stati aggiornati. Nuovo tentativo automatico tra 5 minuti.`,true);
-    return;
-  } finally {
-    if (controller === active) fetching = false;
-  }
+function displaySnapshot(data) {
   lastUpdated = Date.parse(data.updatedAt);
-  render(data);
-  try { sessionStorage.setItem(summaryKey, JSON.stringify({summary:data.summary, updatedAt:data.updatedAt})); }
-  catch { /* Storage is optional. */ }
-  showStatus('Sincronizzato. Aggiornamento automatico ogni 5 minuti.');
   latestSnapshot = data;
+  render(data);
   drawGeography();
 }
-function startMonitor() {
-  clearInterval(refreshTimer);
-  refreshMonitor();
-  refreshTimer = setInterval(refreshMonitor,300000);
+
+// A single timer owns both polling and retries. Manual refresh replaces only
+// the pending timer, never a request already in progress.
+function schedule(delay, attempt = 0, checkingCache = false) {
+  nextRefresh = Date.now() + delay;
+  refreshTimer = setTimeout(() => refreshMonitor(attempt, checkingCache), delay);
 }
+
+async function refreshMonitor(attempt = 0, checkingCache = false) {
+  if (fetching || $('dashboard').hidden) return;
+  clearTimeout(refreshTimer);
+  fetching = true;
+  $('sync-submit').disabled = true;
+  showStatus(lastUpdated ? 'Aggiornamento in corso… Dati in cache visibili.' : 'Aggiornamento delle statistiche in corso…');
+  const started = Date.now();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  let denied = false;
+  try {
+    const response = await fetch(snapshotUrl(monitorLink), {
+      cache: 'no-store', credentials: 'omit', signal: controller.signal
+    });
+    denied = response.status === 401 || response.status === 403;
+    if (denied) {
+      try {
+        sessionStorage.removeItem(snapshotKey);
+        sessionStorage.removeItem(summaryKey);
+      } catch { /* Storage is optional. */ }
+      throw new Error('Verifica che i report aggregati siano abilitati in WordPress.');
+    }
+    if (!response.ok) throw new Error(`WordPress non disponibile (HTTP ${response.status}).`);
+    const data = validateSnapshot(await response.json());
+    const time = Date.parse(data.updatedAt);
+    const unchanged = time <= lastUpdated;
+    if (!unchanged || (!latestSnapshot && time === lastUpdated)) {
+      displaySnapshot(data);
+      try {
+        sessionStorage.setItem(snapshotKey, JSON.stringify(data));
+        sessionStorage.removeItem(summaryKey);
+      } catch { /* Keep the in-memory report if storage is unavailable. */ }
+    }
+    // WordPress timestamps have second precision. Its 60 s cache starts
+    // after generation, so check again just past expiry on a cache hit.
+    const cached = unchanged || time < Math.floor(started / 1000) * 1000;
+    const regular = Math.max(0, started + pollMs - Date.now());
+    const expiry = Math.max(3000, time + pollMs + 3000 - Date.now());
+    if (cached && !checkingCache && expiry < regular) {
+      showStatus(`Dati in cache. Nuovo controllo tra ${Math.ceil(expiry / 1000)} secondi.`);
+      schedule(expiry, 0, true);
+    } else {
+      showStatus(cached ? 'Dati in cache. Controllo automatico ogni 60 secondi.'
+        : 'Dati aggiornati. Controllo automatico ogni 60 secondi.');
+      schedule(regular);
+    }
+  } catch (error) {
+    const reason = controller.signal.aborted ? 'Tempo di attesa esaurito.'
+      : error instanceof TypeError ? 'Connessione a WordPress non riuscita.' : error.message;
+    const retry = !denied && attempt < retryMs.length;
+    const delay = retry ? retryMs[attempt] : pollMs;
+    const previous = lastUpdated ? ' Restano visibili gli ultimi dati disponibili.' : '';
+    showStatus(`${reason}${previous} Nuovo tentativo tra ${delay/1000} secondi.`, true);
+    schedule(delay, retry ? attempt + 1 : 0);
+  } finally {
+    clearTimeout(timeout);
+    fetching = false;
+    $('sync-submit').disabled = false;
+  }
+}
+
 function openDashboard() {
   $('login').hidden = true;
   $('dashboard').hidden = false;
   try {
-    const cached = recentSummary(JSON.parse(sessionStorage.getItem(summaryKey)));
-    if (cached) renderMetrics(cached);
+    const cached = cachedSnapshot(JSON.parse(sessionStorage.getItem(snapshotKey)));
+    if (cached) displaySnapshot(cached);
+    else {
+      // Migrate the previous version's summary on the first reload.
+      const summary = recentSummary(JSON.parse(sessionStorage.getItem(summaryKey)));
+      if (summary) {
+        lastUpdated = Date.parse(summary.updatedAt);
+        renderMetrics(summary);
+      }
+    }
   } catch { /* Ignore unavailable or invalid session data. */ }
-  startMonitor();
+  refreshMonitor();
 }
 $('login-form').addEventListener('submit',async event => {
   event.preventDefault();
@@ -193,11 +236,12 @@ $('login-form').addEventListener('submit',async event => {
 });
 $('sync-form').addEventListener('submit',event => {
   event.preventDefault();
+  if (fetching) return;
   const link=$('monitor-link').value.trim();
   try { snapshotUrl(link); } catch (error) { showStatus(error.message,true); return; }
   monitorLink = link;
   try { localStorage.setItem('luxureat-monitor-link',link); } catch { /* Remembering the source is optional. */ }
-  startMonitor();
+  refreshMonitor();
 });
 let savedLink;
 try { savedLink = localStorage.getItem('luxureat-monitor-link'); } catch { /* Use the configured source. */ }
@@ -209,7 +253,8 @@ $('monitor-link').value = monitorLink;
 let authenticated = false;
 try { authenticated = sessionStorage.getItem('luxureat-monitor-auth') === '1'; } catch { /* Show the login form. */ }
 if (authenticated) openDashboard();
-// Catch up when a sleeping/background tab becomes visible again.
-document.addEventListener('visibilitychange',() => {
-  if (!document.hidden && !$('dashboard').hidden && !fetching && Date.now()-lastUpdated>300000) refreshMonitor();
+// Catch up once when a suspended tab wakes or connectivity returns.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() >= nextRefresh) refreshMonitor();
 });
+window.addEventListener('online', () => refreshMonitor());

@@ -1,13 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULT_MONITOR_LINK,recentSummary,resolveMonitorLink,snapshotUrl,validateSnapshot} from '../sync-client.mjs';
-function fixture() {
-  const series = size => Array.from({length:3},(_,i)=>({label:['Oggi','Ieri','Prima'][i],labels:Array.from({length:size},(_,i)=>String(i)),values:Array(size).fill(0),total:0}));
-  const summary={weekVisits:0,weekChina:{visits:0},monthPvEstimated:false,monthVisits:0,monthChina:{visits:0},totalPv:0,totalVisits:0,totalChinaVisits:0,totalFrom:null};
-  for (const period of ['today','yesterday','week','month']) for (const metric of ['Pv','Uv','Ips']) summary[period+metric]=0;
-  return {schemaVersion:1,timezone:'Asia/Shanghai',updatedAt:'2026-12-12T10:00:00Z',summary,pages:[],monthlyGeo:[],geo:[],
-    dailySeries:series(24),weeklySeries:series(7),geoMeta:{from:null,to:null,scope:'retained',records:0,pageviews:0,uniqueIps:0,excludedIpCount:0,databaseBuild:'2026-12-01'}};
-}
+import {DEFAULT_MONITOR_LINK,cachedSnapshot,recentSummary,resolveMonitorLink,snapshotUrl,validateSnapshot} from '../sync-client.mjs';
+import {fixture} from './fixture.mjs';
 test('only the exact WordPress monitor origin and page can be connected',()=>{
   assert.equal(snapshotUrl('https://luxureat.cn/wp-admin/admin.php?page=baiduseo#/monitor'),'https://luxureat.cn/wp-json/luxureat-monitor/v1/snapshot');
   for(const url of ['http://luxureat.cn/wp-admin/admin.php?page=baiduseo','https://luxureat.cn.evil.test/wp-admin/admin.php?page=baiduseo','https://luxureat.cn@evil.test/wp-admin/admin.php?page=baiduseo','https://luxureat.cn/wp-admin/admin.php?page=users','https://luxureat.cn:444/wp-admin/admin.php?page=baiduseo']) assert.throws(()=>snapshotUrl(url));
@@ -56,6 +50,8 @@ test('monthly geography, retained records and cumulative totals have distinct sc
   assert.equal(totalGeoMeta.scope,'total');
   assert.equal(totalGeoMeta.from, data.summary.totalFrom);
   assert.equal(totalGeoMeta.uniqueIps,null);
+  const validated = validateSnapshot(data);
+  assert.deepEqual(cachedSnapshot(validated,Date.parse(data.updatedAt)+3600000), validated);
   assert.equal(totalGeo[0].pageviews,20);
   data.totalGeo[0].records=13;
   assert.throws(()=>validateSnapshot(data));
@@ -98,4 +94,14 @@ test('weekly caption uses weekly visits and survives a summary cache round trip'
   assert.throws(()=>validateSnapshot(data));
   delete data.summary.weekChina;
   assert.throws(()=>validateSnapshot(data));
+});
+
+test('session report is validated again and expires at midnight in Beijing',()=>{
+  const data = validateSnapshot(fixture());
+  const now = Date.parse(data.updatedAt);
+  assert.deepEqual(cachedSnapshot(data,now+600000),data);
+  assert.equal(cachedSnapshot(data,now-1),null);
+  assert.equal(cachedSnapshot(data,Date.parse('2026-12-12T16:00:00Z')),null);
+  data.dailySeries[0].values[1]=100;
+  assert.equal(cachedSnapshot(data,now),null);
 });

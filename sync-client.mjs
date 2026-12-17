@@ -102,9 +102,24 @@ export function validateSummary(input) {
   return summary;
 }
 
+const beijingDay = ms => Math.floor((ms + 8 * 3600000) / 86400000);
+
+export function cachedSnapshot(cached, now = Date.now()) {
+  const time = Date.parse(cached?.updatedAt);
+  if (!Number.isFinite(time) || time > now || beijingDay(time) !== beijingDay(now)) return null;
+  try {
+    // Restore only the validated fields. The server uses geoMeta for retained
+    // history, whereas the dashboard stores separate monthly and total scopes.
+    const total = cached.totalGeoMeta;
+    return validateSnapshot({
+      ...cached, monthlyGeo: cached.geo,
+      geoMeta: {...cached.geoMeta, records: total.uniqueIps === null ? null : total.records, pageviews: total.pageviews}
+    });
+  } catch { return null; }
+}
+
 export function recentSummary(cached, now = Date.now()) {
   const time = Date.parse(cached?.updatedAt);
-  const beijingDay = ms => Math.floor((ms + 8 * 3600000) / 86400000);
   if (!Number.isFinite(time) || time > now || now - time >= 300000 || beijingDay(time) !== beijingDay(now)) return null;
   try { return {updatedAt:cached.updatedAt, summary:validateSummary(cached.summary)}; }
   catch { return null; }
