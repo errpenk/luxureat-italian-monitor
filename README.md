@@ -1,35 +1,73 @@
 # LuxurEat Italian Monitor
 
-[打开意大利语流量看板](https://errpenk.github.io/luxureat-italian-monitor/)
+## About
 
-直接读取 WordPress「SEO 合集」统计，登录后自动加载，每 60 秒检查一次更新。第一排为北京时间今日、昨日、本周、本月和累计 PV。累计卡标出最早可核实的记录日期。WordPress 在月初保存已结束时段的累计 PV、访问次数、中国访问次数及起止日期，避免原始记录到期后重复计数或丢失累计值。月初由首次报表读取或每日 WP-Cron 触发。需要保持 WP-Cron 可用且明细保留期长于一个自然月。
+LuxurEat Italian Monitor is an Italian-language dashboard for [LuxurEat](https://luxureat.cn/). It shows how traffic changes over time, which pages attract the most views, and where visits come from. GitHub Pages hosts the dashboard. A WordPress connector reads the site's SEO plugin records and sends aggregate reports to the dashboard.
 
-每次打开或重新加载看板时，地理分析默认显示累计数据（Totale）。点击 Questo mese 可切换到北京时间自然月，表格、柱状图及地图同步切换。自动更新数据时保留当前选择。累计模式从最早可核实的记录开始。WordPress 归档按地区保存的匿名汇总，不保存 IP。原始明细过期后，累计模式的独立 IP 无法跨月去重，显示为「—」。顶部仅累计卡片显示 cina，本周和本月的占比暂时隐藏。三项占比分别按本周（北京时间周一零点起）、本月和累计 Quota visite 计算，即 IP 定位为 CHN 的访问次数除以相应时段全部访问次数（status=1，含未知地区）。香港、澳门按各自地区单列。测试浏览器和被排除的 IP 沿用原有过滤。修改 IP 排除名单时，若完整的原始记录仍可用，会重算累计值。已过期的匿名归档无法再按新增 IP 追溯过滤。运行 PHP 测试需要 PDO SQLite。
+[Open the dashboard](https://errpenk.github.io/luxureat-italian-monitor/)
 
-同一标签页重新加载时先显示北京时间当天最后一次成功获取的报表，再向 WordPress 请求更新。WordPress 会缓存报表 60 秒，页面显示“Dati in cache”时可核对报表时间。请求期间请等待 SUBMIT 恢复可用。单次请求限时 20 秒，临时失败后依次等待 3、10、30 秒重试，仍未成功则恢复每分钟检查。权限错误按每分钟检查。地理图表接近可视区域时才加载 Plotly。
+## Reading the dashboard
 
-## 多库地区核验
+The five cards show pageviews for today, yesterday, this week, this month, and the full reporting period. Dates follow Beijing time (UTC+8). Weeks start on Monday at midnight. The all-time card shows the earliest verified record date.
 
-1.7.0 起，WordPress 在本地比对 DB-IP Lite 和 [User Country](https://github.com/sapics/ip-location-db)。仅在分歧时使用 IPtoASN Country 的网络归属作为第三项参考。两个来源一致时采用一致结果，三者都不同时沿用 DB-IP。DB-IP 无记录时采用 User Country，两者都没有时归为未知。所有地区采用同一规则。网络出口归属不等同于国籍或实际位置。
+The geographic analysis opens on **Totale** (all time). Select **Questo mese** (this month) to update the table, bar chart, and map together. Automatic refreshes preserve your selection. Reloading the page restores the all-time view.
 
-插件内置三库。WP-Cron 每天检查 User Country 与 IPtoASN 更新，校验 SHA-256 和数据库格式后替换，失败时保留已有库。DB-IP 按月更新。库版本改变后，如果旧时间段能用原始明细复算出相同的 PV、访问次数和首条时间，就重算该时段的地区分布。缺少原始记录时保留已有归档。原始访客表只读。
+**Quota visite** measures each country or region's share of visits. A single visit can include several pageviews. The **cina** percentage on the all-time card uses the same calculation as the **Cina** row in the all-time table.
 
-## 每日访客表的 IP 来源
+- The numerator counts visits assigned to mainland China (`CHN`). Hong Kong, Macao, and Taiwan appear separately.
+- The denominator includes all visits with `status = 1` after exclusions, including visits with an unknown location.
+- The dashboard also calculates weekly and monthly shares but hides them on the cards.
 
-1.6.0 起，连接器在 SEO 合集写入每日访客表前，用本次统计请求的服务器地址 REMOTE_ADDR 替换页面传来的 IP。登录和匿名访问均适用。新生成的缓存页不再嵌入访客 IP，旧缓存传入的 IP 也不会用于记录。测试浏览器先行跳过。历史记录不回写，地理统计仍从 SEO 合集的访问明细汇总。
+## Report freshness
 
-若部署在反向代理后，需由服务器从受信代理还原客户端地址。连接器不直接采信客户端发送的转发头，无法获得有效公网地址时保留未知归属。更改连接器后刷新页面缓存。
+After sign-in, the dashboard checks WordPress every minute. When you reload the same tab, it can show the last validated report from the current Beijing day while it checks for updates. WordPress caches reports for up to a minute. Check the report timestamp when you see **Dati in cache**.
 
-## 更新 WordPress 连接器
+Requests time out after 20 seconds. After a temporary failure, the dashboard retries after 3, 10, and 30 seconds, then resumes its regular schedule. Permission errors follow the regular schedule. Wait for **SUBMIT** to become available before submitting another request. The geographic charts load Plotly as they approach the viewport.
+
+## Build and install the WordPress connector
+
+Use Node.js, npm, PHP, and Composer. The PHP tests require PDO SQLite.
 
 ```sh
 npm ci
 composer install --no-dev --working-dir=wordpress-plugin/luxureat-monitor
+npm test
 npm run build:plugin
 ```
 
-上传 `dist/luxureat-monitor.zip`。在 **WordPress → 工具 → Monitor SEO · Italiano** 启用汇总读取，也可勾选排除当前连接并保存。排除名单覆盖所有时段、图表、页面排行和国家分布，保留原始记录。共享同一出口的设备会一起被排除，公网地址变化后需要重新添加。
+1. Upload `dist/luxureat-monitor.zip` in WordPress and activate the plugin.
+2. Open **Tools → Monitor SEO · Italiano** and enable public access to aggregate reports. The reports omit individual IP addresses and visitor identifiers.
+3. Save your settings and clear the site’s page cache after installing or updating the connector.
 
-“Escludi questo browser” 单独标记当前浏览器。只要本站的测试 Cookie 仍然有效，SEO 合集就会跳过此浏览器的新浏览记录，包括退出登录和更换网络后。Cookie 有效期一年，测试时自动续期。清除 Cookie 或更换浏览器后需重新标记。可点击 “Includi di nuovo questo browser” 撤销，已有 IP 过滤仍会生效。
+### Exclude test traffic
 
-IP 地区数据：[DB-IP Lite](https://db-ip.com)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
+- **Browser exclusion.** Select **Escludi questo browser** to skip new visits from the current browser, even after signing out or switching networks. The cookie lasts a year and renews during testing. Repeat this step after clearing cookies or changing browsers. Select **Includi di nuovo questo browser** to resume tracking. IP exclusions still apply.
+- **IP exclusion.** Add an address or select the current connection and save. This filters every device sharing that public address across reports, charts, and page rankings. Update the list when the public address changes. The original visitor records remain intact.
+
+## How WordPress processes traffic
+
+### Visitor addresses
+
+For each tracking request, the connector uses the server's `REMOTE_ADDR` before the SEO plugin writes the daily visitor record. This applies to signed-in and anonymous visitors. Newly cached pages omit visitor IPs, and the connector ignores addresses embedded in older pages. Historical records remain unchanged.
+
+Behind a reverse proxy, configure the server to restore the client address from trusted proxies. The connector ignores forwarding headers supplied by clients. Visits without a valid public address have an unknown location.
+
+### Geographic lookup
+
+WordPress compares [DB-IP Lite](https://db-ip.com/) and [User Country](https://github.com/sapics/ip-location-db) locally. If they disagree, it checks IPtoASN Country and uses the majority result. If all three disagree, DB-IP takes precedence. If DB-IP has no entry, the connector uses User Country or records an unknown location when neither has an entry.
+
+IP geolocation estimates the location of a network connection. It cannot establish a visitor's nationality or exact location.
+
+The connector bundles all three databases. WP-Cron checks User Country and IPtoASN Country daily and DB-IP monthly. It verifies checksums and file formats for User Country and IPtoASN Country before replacing existing files. Failed updates leave the existing databases in place.
+
+### Historical totals
+
+Keep WP-Cron enabled and retain detailed visitor records for longer than a full calendar month. At the start of each month, the first report request or the daily scheduled task archives the previous period's dates, pageviews, visits, and regional totals, including visits from mainland China.
+
+Archives contain aggregate counts without IP addresses. Once detailed records expire, the dashboard displays **—** for all-time unique IPs because it can no longer deduplicate addresses across months. New IP exclusions can only be applied retroactively where complete records remain available.
+
+After a database update, the connector recalculates a period's regional distribution only if the detailed records reproduce the archived pageviews, visit count, and first timestamp. Otherwise it keeps the existing archive.
+
+## Data credits
+
+[DB-IP Lite](https://db-ip.com/) is available under the [Creative Commons Attribution license](https://creativecommons.org/licenses/by/4.0/). [IP Location DB](https://github.com/sapics/ip-location-db) supplies the User Country and IPtoASN Country databases.
